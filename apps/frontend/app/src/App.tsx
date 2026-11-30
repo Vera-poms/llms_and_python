@@ -4,6 +4,7 @@ import { ColorModeToggle } from "./components/ColorModeToggle";
 import { getAdminToken } from "./api/adminClient";
 import { getOwnerToken } from "./api/ownerClient";
 import { useAuth } from "./context/AuthContext";
+import { lastPageFor, useRememberLastPage } from "./hooks/useRememberLastPage";
 import { AdminHomePage } from "./pages/AdminHomePage";
 import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { AdminSignupPage } from "./pages/AdminSignupPage";
@@ -40,6 +41,8 @@ function RequireAdmin({ children }: { children: JSX.Element }) {
 
 export default function App() {
   const { pathname } = useLocation();
+  const { userId } = useAuth();
+  useRememberLastPage();
   // Pages with their own header carry the toggle inline; the rest get a floating one.
   const hasHeader = ["/labs", "/owner", "/admin"].includes(pathname.replace(/\/$/, "")) || /^\/labs\/[^/]+/.test(pathname);
   return (
@@ -85,7 +88,7 @@ export default function App() {
           </RequireAdmin>
         }
       />
-      <Route path="*" element={<Navigate to="/labs" replace />} />
+      <Route path="*" element={<Navigate to={lastPageFor(userId)} replace />} />
       </Routes>
     </>
   );

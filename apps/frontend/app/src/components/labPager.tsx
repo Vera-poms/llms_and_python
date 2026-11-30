@@ -28,14 +28,42 @@ interface LabPagerValue {
 
 const LabPagerContext = createContext<LabPagerValue | null>(null);
 
-export function LabPager({ children }: { children: ReactNode }) {
+function loadPage(storageKey: string | undefined): number {
+  if (!storageKey) return 0;
+  try {
+    const saved = Number(localStorage.getItem(storageKey));
+    return Number.isInteger(saved) && saved > 0 ? saved : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function savePage(storageKey: string | undefined, page: number): void {
+  if (!storageKey) return;
+  try {
+    localStorage.setItem(storageKey, String(page));
+  } catch {
+    // ignore
+  }
+}
+
+// `storageKey` keeps the current page across refreshes and return visits (one key per user and lab).
+export function LabPager({ children, storageKey }: { children: ReactNode; storageKey?: string }) {
   const [titlesBySource, setTitlesBySource] = useState<Record<Source, string[]>>({ reading: [], notebook: [] });
-  const [page, setPage] = useState(0);
+  // The page asked for. The notebook's pages register after it loads, so a saved notebook page can be past
+  // the end for a moment; `page` below is what is shown, and `wanted` is kept until the pages arrive.
+  const [wanted, setWanted] = useState(() => loadPage(storageKey));
   const topRef = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
+  const scrollOnChange = useRef(false);
 
   const titles = useMemo(() => [...titlesBySource.reading, ...titlesBySource.notebook], [titlesBySource]);
   const last = Math.max(titles.length - 1, 0);
+  const page = Math.min(wanted, last);
+
+  // Another lab reuses this component without remounting, so reload that lab's saved page.
+  useEffect(() => {
+    setWanted(loadPage(storageKey));
+  }, [storageKey]);
 
   const register = useCallback((source: Source, next: string[]) => {
     setTitlesBySource((prev) => (prev[source].join("\n") === next.join("\n") ? prev : { ...prev, [source]: next }));
@@ -46,7 +74,15 @@ export function LabPager({ children }: { children: ReactNode }) {
     [titlesBySource.reading.length],
   );
 
-  const go = useCallback((n: number) => setPage(Math.min(Math.max(n, 0), last)), [last]);
+  const go = useCallback(
+    (n: number) => {
+      const next = Math.min(Math.max(n, 0), last);
+      scrollOnChange.current = true;
+      setWanted(next);
+      savePage(storageKey, next);
+    },
+    [last, storageKey],
+  );
 
   useEffect(() => {
     const onGo = (e: Event) => go((e as CustomEvent<number>).detail);
@@ -56,10 +92,9 @@ export function LabPager({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent(PAGE_CHANGED_EVENT, { detail: page }));
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    // Scroll only when the user turned the page, not when a saved page is restored on load.
+    if (!scrollOnChange.current) return;
+    scrollOnChange.current = false;
     topRef.current?.scrollIntoView({ block: "start" });
   }, [page]);
 

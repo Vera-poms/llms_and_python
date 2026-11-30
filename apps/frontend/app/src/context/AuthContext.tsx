@@ -32,9 +32,10 @@ function clearDrafts(): void {
 interface AuthContextValue {
   token: string | null;
   userId: string | null;
-  login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string) => Promise<void>;
-  resetPassword: (token: string, newPassword: string) => Promise<void>;
+  // Each resolves to the logged-in user's id.
+  login: (email: string, password: string) => Promise<string | null>;
+  signup: (email: string, password: string) => Promise<string | null>;
+  resetPassword: (token: string, newPassword: string) => Promise<string | null>;
   logout: () => void;
 }
 
@@ -47,6 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await api.post<{ access_token: string }>(`/auth/${path}`, { email, password });
     localStorage.setItem("token", response.data.access_token);
     setToken(response.data.access_token);
+    return userIdFromToken(response.data.access_token);
   }
 
   async function resetPassword(resetToken: string, newPassword: string) {
@@ -56,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     localStorage.setItem("token", response.data.access_token);
     setToken(response.data.access_token);
+    return userIdFromToken(response.data.access_token);
   }
 
   function logout() {

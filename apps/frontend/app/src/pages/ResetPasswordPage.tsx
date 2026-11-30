@@ -4,6 +4,7 @@ import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-d
 
 import { PasswordInput } from "../components/PasswordInput";
 import { useAuth } from "../context/AuthContext";
+import { lastPageFor } from "../hooks/useRememberLastPage";
 
 export function ResetPasswordPage() {
   const { resetPassword } = useAuth();
@@ -24,8 +25,8 @@ export function ResetPasswordPage() {
     }
     setSubmitting(true);
     try {
-      await resetPassword(token.trim(), newPassword);
-      navigate("/labs");
+      const userId = await resetPassword(token.trim(), newPassword);
+      navigate(lastPageFor(userId), { replace: true });
     } catch {
       setError("Invalid or expired reset token. Request a new one and try again.");
     } finally {

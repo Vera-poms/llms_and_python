@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { LabNav, LabSidebar, useLabOutline } from "../components/LabSidebar";
 import { ColorModeToggle } from "../components/ColorModeToggle";
 import { MobileNav, StickyHeader } from "../components/MobileNav";
@@ -75,6 +76,7 @@ const revealStyles = {
 export function LabDetailPage() {
   const { labId } = useParams<{ labId: string }>();
   const navigate = useNavigate();
+  const { userId } = useAuth();
   const id = Number(labId);
   const lab = LABS.find((l) => l.id === id);
   const Reading = READINGS[id];
@@ -190,7 +192,11 @@ export function LabDetailPage() {
             </Button>
           </Alert>
         )}
-        {paged ? <LabPager>{lessonAndNotebook}</LabPager> : lessonAndNotebook}
+        {paged ? (
+          <LabPager storageKey={userId ? `lab-page:${userId}:${id}` : undefined}>{lessonAndNotebook}</LabPager>
+        ) : (
+          lessonAndNotebook
+        )}
 
         <Box borderTopWidth="1px" pt={4}>
           <Stack direction={{ base: "column", sm: "row" }} justify="space-between" spacing={2}>
