@@ -40,8 +40,9 @@ export const lab04Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("Perceptron.activation()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`def activation(self, z):` is already there. Inside it write `if ...:` with `return 1` under it, then `return ...` as the last line.\n\n" +
           "**1)** If `z >= 0`, return the integer `1`.\n" +
           "**2)** Otherwise return the integer `-1`.\n\n" +
@@ -57,8 +58,9 @@ export const lab04Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("Perceptron.predict()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`z = ...` then `return ...`.\n\n" +
           "**1)** Set `z` to `self.net_input(x)`.\n" +
           "**2)** Return `self.activation(z)`.\n\n" +

@@ -18,8 +18,9 @@ export const lab17Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"trim_messages()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`def trim_messages(messages, max_tokens):`\n" +
           "`    system = messages[:1] if ... else []`\n" +
           "`    rest = messages[len(system):]`\n" +

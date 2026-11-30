@@ -17,8 +17,9 @@ export const lab12Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"build_system_message()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`def build_system_message(persona):`\n" +
           "`    lines = [`\n" +
           "`        f\"You are {...}, {...}.\",`\n" +

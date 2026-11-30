@@ -17,10 +17,20 @@ import {
 //   it (a function body, a loop body, ...) get a bar down the left side, and the first line
 //   gets a small label such as "ⓘ function". Hovering the label, or any part of the block
 //   that has no plain hint of its own, shows `text`.
-export type CodeHint = { code: string; text: string; block?: string };
+// - Body hint (`body: true`): how to write the code that replaces `code` (a placeholder line such
+//   as `raise NotImplementedError(...)`). It gets no underline; its text is added to the hint of
+//   the block it sits in (the function), so it stays there after the student deletes that line.
+//   With no block around it, it acts as a plain hint.
+export type CodeHint = { code: string; text: string; block?: string; body?: boolean };
 
 type HintRange = { from: number; to: number; text: string };
-type BlockRange = HintRange & { label: string; firstLine: number; lastLine: number; headerEnd: number };
+type BlockRange = HintRange & {
+  hint: CodeHint;
+  label: string;
+  firstLine: number;
+  lastLine: number;
+  headerEnd: number;
+};
 
 function findTokenHints(doc: string, hints: CodeHint[]): HintRange[] {
   const ranges: HintRange[] = [];
@@ -64,6 +74,7 @@ function findBlockHints(doc: Text, hints: CodeHint[]): BlockRange[] {
         last = n;
       }
       blocks.push({
+        hint,
         from: first.from,
         to: doc.line(last).to,
         text: hint.text,
@@ -76,6 +87,37 @@ function findBlockHints(doc: Text, hints: CodeHint[]): BlockRange[] {
     }
   }
   return blocks;
+}
+
+// Folds each body hint into the block hint around it, using the STARTER code (the editor may
+// already hold the student's own code, with the placeholder line gone). Returns hints with no
+// body hints left: each one is merged into its block, or kept as a plain hint if no block is
+// around it in the starter code.
+export function placeBodyHints(starter: string, hints: CodeHint[]): CodeHint[] {
+  const doc = Text.of(starter.split(/\r?\n/));
+  const text = doc.toString();
+  const blocks = findBlockHints(doc, hints);
+  const extra = new Map<CodeHint, string[]>();
+  const loose: CodeHint[] = [];
+  for (const hint of hints) {
+    if (!hint.body || hint.block) continue;
+    const at = text.indexOf(hint.code);
+    const owner =
+      at === -1
+        ? undefined
+        : blocks.filter((b) => at >= b.from && at <= b.to).sort((a, b) => a.to - a.from - (b.to - b.from))[0];
+    if (owner) extra.set(owner.hint, [...(extra.get(owner.hint) ?? []), hint.text]);
+    else loose.push({ code: hint.code, text: hint.text });
+  }
+  return [
+    ...hints
+      .filter((hint) => !hint.body)
+      .map((hint) => {
+        const more = extra.get(hint);
+        return more ? { ...hint, text: [hint.text, ...more].join("\n\n") } : hint;
+      }),
+    ...loose,
+  ];
 }
 
 class BlockBadge extends WidgetType {
@@ -135,8 +177,10 @@ export function codeHints(hints: CodeHint[]) {
       }
 
       compute(doc: Text) {
-        this.tokens = findTokenHints(doc.toString(), hints);
-        this.blocks = findBlockHints(doc, hints);
+        // Body hints should already be folded in by placeBodyHints; any left over are skipped.
+        const plain = hints.filter((hint) => !hint.body);
+        this.tokens = findTokenHints(doc.toString(), plain);
+        this.blocks = findBlockHints(doc, plain);
 
         const decorations: Range<Decoration>[] = [];
         // One bar per block a line sits in, so a loop inside a function shows two bars.
@@ -155,6 +199,8 @@ export function codeHints(hints: CodeHint[]) {
     { decorations: (plugin) => plugin.decorations },
   );
 
+  // The popup closes as soon as the student types or moves the cursor, so it never sits on top
+  // of the code they are writing.
   const tooltip = hoverTooltip((view, pos) => {
     const plugin = view.plugin(marks);
     if (!plugin) return null;
@@ -183,7 +229,7 @@ export function codeHints(hints: CodeHint[]) {
         return { dom, mount: () => dom.parentElement?.classList.add("cm-codeHintWrap") };
       },
     };
-  });
+  }, { hideOnChange: true });
 
   const theme = EditorView.baseTheme({
     ".cm-codeHint": {
@@ -226,6 +272,10 @@ export function codeHints(hints: CodeHint[]) {
       lineHeight: "1.5",
       // A line break in hint text stays a line break (steps go one per line).
       whiteSpace: "pre-line",
+      overflowWrap: "anywhere",
+      // Long hints scroll inside the popup instead of running off the screen.
+      maxHeight: "60vh",
+      overflowY: "auto",
     },
     ".cm-codeHintTitle": {
       fontSize: "0.7rem",
@@ -240,7 +290,11 @@ export function codeHints(hints: CodeHint[]) {
       fontSize: "0.8rem",
       padding: "1px 5px",
       borderRadius: "4px",
-      whiteSpace: "nowrap",
+      // Keep indentation, but let long code wrap inside the popup instead of being cut off.
+      whiteSpace: "pre-wrap",
+      overflowWrap: "anywhere",
+      boxDecorationBreak: "clone",
+      WebkitBoxDecorationBreak: "clone",
     },
     ".cm-codeHintTerm": { fontWeight: "600" },
     "&light .cm-codeHintTooltip": { backgroundColor: "#ffffff", color: "#1a202c" },

@@ -21,8 +21,9 @@ export const lab15Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"GroqClient.add_user_message()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`def add_user_message(self, text):`\n`    self.messages.append(...)`\n" +
           "**1)** Add the dict `{\"role\": \"user\", \"content\": text}` to the end of `self.messages`. Return nothing.\n" +
           "**Check:** on a new client with no system prompt, after `add_user_message(\"Hi\")`, `self.messages == [{\"role\": \"user\", \"content\": \"Hi\"}]`.",
@@ -36,8 +37,9 @@ export const lab15Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"GroqClient.add_assistant_message()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`def add_assistant_message(self, text):`\n`    self.messages.append(...)`\n" +
           "**1)** Add the dict `{\"role\": \"assistant\", \"content\": text}` to the end of `self.messages`. Return nothing.\n" +
           "**Check:** after `add_assistant_message(\"Hello\")` on an empty client, `self.messages == [{\"role\": \"assistant\", \"content\": \"Hello\"}]`.",
@@ -51,8 +53,9 @@ export const lab15Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"GroqClient.send()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`def send(self, user_text):`\n`    self.add_user_message(...)`\n`    reply = self.transport(..., ..., ...)`\n`    self.add_assistant_message(...)`\n`    return ...`\n" +
           "**1)** Call `self.add_user_message(user_text)`.\n" +
           "**2)** Set `reply` to `self.transport(self.messages, self.api_key, self.model)`.\n" +
@@ -69,8 +72,9 @@ export const lab15Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"GroqClient.reset()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`def reset(self):`\n`    if ...:`\n`        self.messages = [...]`\n`    else:`\n`        self.messages = ...`\n" +
           "**1)** If `self.system_prompt` is set, set `self.messages` to a new list with just `{\"role\": \"system\", \"content\": self.system_prompt}`.\n" +
           "**2)** Otherwise, set `self.messages` to `[]`.\n" +

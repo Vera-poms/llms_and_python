@@ -43,8 +43,9 @@ export const lab06Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("ModelConfig.attention_params_per_layer()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`return ...`\n\n" +
           "**1)** Multiply `self.d_model` by `self.d_model`. This is the size of one square matrix (attention has 4: query, key, value and output).\n" +
           "**2)** Multiply that by 4 and return it. Ignore bias vectors.\n\n" +
@@ -59,8 +60,9 @@ export const lab06Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("ModelConfig.feed_forward_params_per_layer()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`first = ...`, `second = ...`, `return ...`\n\n" +
           "**1)** Set `first` to `self.d_model * self.d_ff` (the first layer).\n" +
           "**2)** Set `second` to `self.d_ff * self.d_model` (the second layer).\n" +
@@ -76,8 +78,9 @@ export const lab06Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("ModelConfig.layernorm_params_per_layer()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`one_norm = ...`, `return ...`\n\n" +
           "**1)** Set `one_norm` to `2 * self.d_model` (a scale and a shift for every dimension).\n" +
           "**2)** Return `2 * one_norm`, because each block has 2 layer norms.\n\n" +
@@ -92,8 +95,9 @@ export const lab06Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("ModelConfig.output_head_params()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`return ...`\n\n" +
           "**1)** Return `self.d_model * self.vocab_size`. The head is a `d_model x vocab_size` matrix. Do not use `n_layers`, and do not share this matrix with the embedding table.\n\n" +
           "**Check:** micro model: `4 * 10 = 40`. For `tiny`: `64 * 1000 = 64000`.",

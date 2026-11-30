@@ -14,8 +14,9 @@ export const lab11Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("build_direct_prompt()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           '`text = ...` (the question plus a \"short answer\" instruction), then `return [{"role": "user", "content": ...}]`.\n\n' +
           "**1)** Set `text` to the question, a space, then a short-answer request such as `\"Answer in as few words as possible.\"`.\n" +
           "**2)** Return a list with one dict: role `\"user\"` and content `text`.\n\n" +
@@ -31,8 +32,9 @@ export const lab11Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("build_cot_prompt()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           '`text = ...` (the question, then \"step by step\", then the Answer: line request), then `return [{"role": "user", "content": ...}]`.\n\n' +
           "**1)** Start `text` with `question`.\n" +
           "**2)** Add an instruction to think `step by step`. Use exactly that phrase, because the checks look for it.\n" +
@@ -50,8 +52,9 @@ export const lab11Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("extract_final_answer()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`if ... not in reply_text:` and inside it `return ...`. Then `after = reply_text.rsplit(..., 1)[...]` and `return ...`.\n\n" +
           "**1)** If `marker` is not in `reply_text`, return `reply_text.strip()`.\n" +
           "**2)** Otherwise, split with `reply_text.rsplit(marker, 1)` and take the piece after the split (index `1`). It splits at the last marker, so `\"Answer: 1\\nAnswer: 2\"` gives `\"2\"`.\n" +

@@ -13,8 +13,9 @@ export const lab16Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"chunk_words()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`def chunk_words(text, size, overlap):`\n" +
           "`    if ...:`\n" +
           "`        raise ValueError(...)`\n" +

@@ -15,8 +15,9 @@ export const lab09Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"build_zero_shot_messages()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`def build_zero_shot_messages(review):`\n`    instruction = \"...\"`\n`    system_message = {\"role\": \"system\", \"content\": ...}`\n`    user_message = {\"role\": ..., \"content\": ...}`\n`    return [..., ...]`\n" +
           "**1)** Set `instruction` to a sentence that tells the model to classify the sentiment as exactly one word, `positive` or `negative`, and to reply with nothing else.\n" +
           "**2)** Set `system_message` to a dict with role `\"system\"` and content `instruction`.\n" +
@@ -34,8 +35,9 @@ export const lab09Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"parse_label()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`def parse_label(reply_text):`\n`    cleaned = reply_text.strip()...`\n`    if ... in cleaned:`\n`        return \"negative\"`\n`    if ... in cleaned:`\n`        return \"positive\"`\n`    return ...`\n" +
           "**1)** Set `cleaned` to `reply_text` with spaces cut from both ends (`.strip()`), then dots cut from both ends (`.strip(\".\")`), then made lowercase (`.lower()`).\n" +
           "**2)** If `\"negative\"` is in `cleaned`, return `\"negative\"`.\n" +

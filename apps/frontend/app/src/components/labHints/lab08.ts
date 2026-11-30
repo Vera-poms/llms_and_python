@@ -31,8 +31,9 @@ export const lab08Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"PromptTemplate.render()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`def render(self, **kwargs):`\n`    missing = ... - kwargs.keys()`\n`    if missing:`\n`        raise ValueError(...)`\n`    return self.template.format(...)`\n" +
           "**1)** Set `missing` to `self.required_vars - kwargs.keys()`. These are the required names that were not given.\n" +
           "**2)** If `missing` is not empty, raise a `ValueError`. Its message lists all the missing names (use `sorted`), for example `Missing required variable(s): ['review']`.\n" +

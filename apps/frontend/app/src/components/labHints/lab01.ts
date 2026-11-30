@@ -95,8 +95,9 @@ export const lab01Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("tokenize()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`return re.findall(..., ...)` with a pattern for letters, on lowercase text.\n\n" +
           "**1)** Make the sentence lowercase.\n" +
           "**2)** Call `re.findall` with the pattern `[a-z]+` on it. (`re` is already imported.) This gives every run of letters, so `\"don't\"` becomes `[\"don\", \"t\"]`, digits are dropped, and `\"\"` gives `[]`.\n" +
@@ -105,8 +106,9 @@ export const lab01Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("word_counts()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`for sentence in sentences:` and inside it `for word in ...:` and `counts[word] = ... + 1`. After the loops, `return counts`.\n\n" +
           "**1)** For each word in `tokenize(sentence)`, add 1 to `counts[word]`.\n" +
           "**2)** Use `counts.get(word, 0)` so a new word starts from 0.\n" +
@@ -115,8 +117,9 @@ export const lab01Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("word_probabilities()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`total = ...` and then `return {word: ... for word, count in counts.items()}`.\n\n" +
           "**1)** Set `total` to the sum of `counts.values()`.\n" +
           "**2)** Build a dict with each word and `count / total`. Do not change the dict you were given.\n" +
@@ -125,8 +128,9 @@ export const lab01Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("top_k()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`pairs = ...`, then `ordered = sorted(pairs, key=..., reverse=True)`, then `return ...`.\n\n" +
           "**1)** Set `pairs` to `list(distribution.items())`.\n" +
           "**2)** Sort `pairs` by the probability (the second item of each pair), biggest first, with `sorted(..., key=lambda p: p[1], reverse=True)`. Words with the same probability keep their old dict order (`b` before `c` in the example above).\n" +

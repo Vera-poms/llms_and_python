@@ -126,6 +126,8 @@ export function useLabOutline(readingRef: RefObject<HTMLElement>, notebookRef: R
   }, [codingReached, groups.coding, currentPage, notebookRef, readingRef]);
 
   // Scroll-spy: the active entry is the last one whose top has passed the top of the viewport.
+  // It also re-runs when the page turns: a short page (or one already at the top) gives no scroll
+  // event, and the highlight would stay on the previous page's section.
   useEffect(() => {
     const ids = [...groups.concepts, ...groups.coding].map((i) => i.id);
     const onScroll = () => {
@@ -142,9 +144,16 @@ export function useLabOutline(readingRef: RefObject<HTMLElement>, notebookRef: R
       setActiveId(current);
     };
     onScroll();
+    // The new page may not be laid out yet when the page-change event arrives; check again once it is.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(onScroll);
+    });
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [groups]);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [groups, currentPage]);
 
   function jump(id: string) {
     const el = document.getElementById(id);

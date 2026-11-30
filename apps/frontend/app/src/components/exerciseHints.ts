@@ -1,4 +1,4 @@
-import type { CodeHint } from "./codeHints";
+import { type CodeHint, placeBodyHints } from "./codeHints";
 import { lab01Hints } from "./labHints/lab01";
 import { lab02Hints } from "./labHints/lab02";
 import { lab03Hints } from "./labHints/lab03";
@@ -83,8 +83,9 @@ const EDITOR_HINTS: { match: string; hints: CodeHint[] }[] = [
   ...project19Hints,
 ];
 
-// Hints for an exercise cell's starter code, or undefined when the lab has none.
+// Hints for an exercise cell's starter code, or undefined when the lab has none. `code` must be the
+// starter code: the "Your turn" steps are placed into their function's hint from it.
 export function editorHintsFor(code: string): CodeHint[] | undefined {
   const entries = EDITOR_HINTS.filter((entry) => code.includes(entry.match));
-  return entries.length ? entries.flatMap((entry) => entry.hints) : undefined;
+  return entries.length ? placeBodyHints(code, entries.flatMap((entry) => entry.hints)) : undefined;
 }

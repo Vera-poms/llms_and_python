@@ -47,8 +47,9 @@ export const lab05Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("train()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`errors_per_epoch = []`, then `for _ in range(...):` and inside it `mistakes = 0`, then `for xi, target in zip(X, y):`, then `if ...:` and inside it `update = ...`, `model.weights += ...`, `model.bias += ...` and `mistakes += 1`. " +
           "At the end of each pass, `errors_per_epoch.append(...)`. After the loops, `return errors_per_epoch`.\n\n" +
           "**1)** Loop `epochs` times. At the start of each pass, set `mistakes = 0`.\n" +

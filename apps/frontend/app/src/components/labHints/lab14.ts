@@ -20,8 +20,9 @@ export const lab14Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"SimpleAPIClient.post()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`def post(self, path, json_body):`\n`    url = ...`\n`    response = requests.post(..., headers=..., json=..., timeout=30)`\n`    response.raise_for_status()`\n`    return ...`\n" +
           "**1)** Set `url` to `self.base_url` plus `path`. For example, `\"https://httpbin.org\"` plus `\"/post\"` gives `\"https://httpbin.org/post\"`.\n" +
           "**2)** Send a POST request with `requests.post(url, headers=self.headers, json=json_body, timeout=30)`. Save it in `response`.\n" +

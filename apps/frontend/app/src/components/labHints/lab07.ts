@@ -66,8 +66,9 @@ export const lab07Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("softmax()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`shifted = x - ...`, then `exps = np.exp(...)`, then `return exps / ...`.\n\n" +
           "Work along the last direction (`axis=-1`) and use `keepdims=True` on the max and on the sum.\n" +
           "**1)** Set `shifted` to `x` minus the largest number of its row (`x.max(axis=-1, keepdims=True)`). This stops `np.exp` from making huge numbers. Do not change `x` itself.\n" +
@@ -77,8 +78,9 @@ export const lab07Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("scaled_dot_product_attention()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`d_k = ...`, then `scores = ... / np.sqrt(d_k)`, then `weights = softmax(...)`, then `output = ...`, then `return ..., ...`.\n\n" +
           "**1)** Set `d_k` to `Q.shape[-1]` (the number of columns in `Q`).\n" +
           "**2)** Set `scores` to `Q @ K.T` divided by `np.sqrt(d_k)`. It has shape `(n_queries, n_keys)`.\n" +

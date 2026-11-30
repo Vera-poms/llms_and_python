@@ -19,8 +19,9 @@ export const lab10Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("build_few_shot_messages()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           '`messages = [{"role": "system", "content": ...}]`, then `for review, result in examples:` and inside it `messages.append(...)` for the user message and `messages.append(...)` for the assistant message. After the loop, `messages.append(...)` for the last user message, then `return messages`.\n\n' +
           "**1)** Start `messages` with one `system` message. Its content is a sentence telling the model to reply with ONLY a JSON object that has the keys `sentiment` and `confidence`, and no other text.\n" +
           "**2)** For each `(review, result)` in `examples`, add a `user` message whose content is `review`.\n" +
@@ -39,8 +40,9 @@ export const lab10Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("parse_json_response()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`text = text.strip()`, then `if text.startswith(...):` and inside it `text = ...` (remove the backticks and the word json). Then `data = json.loads(...)` and `missing = [key for key in (...) if key not in data]`, then `if missing:` with `raise ValueError(...)`. Last, `return data`.\n\n" +
           "**1)** Remove spaces and blank lines from both ends of `text`.\n" +
           "**2)** If it starts with three backticks, remove them and the word `json` after them (if there), then remove the spaces again.\n" +

@@ -16,8 +16,9 @@ export const lab13Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"build_digital_twin_system_prompt()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`def build_digital_twin_system_prompt(profile):`\n" +
           "`    lines = [`\n" +
           "`        f\"... {profile['name']} ...\",   # intro line`\n" +

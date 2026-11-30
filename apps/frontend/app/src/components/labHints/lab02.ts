@@ -75,8 +75,9 @@ export const lab02Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("most_common_label()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`counts = {}`, then `for label in labels:` and inside it `counts[label] = ... + 1`. After the loop, `return max(counts, key=...)`.\n\n" +
           "**1)** For each label, add 1 to `counts[label]`. Use `counts.get(label, 0)` so a new label starts from 0.\n" +
           "**2)** Return the label with the biggest count: `max(counts, key=lambda k: counts[k])`.\n\n" +
@@ -85,8 +86,9 @@ export const lab02Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("linear_regression_fit()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`x_mean = ...`, `y_mean = ...`, `top = sum(... for xi, yi in zip(x, y))`, `bottom = sum(... for xi in x)`, `slope = ...`, `intercept = ...`, then `return slope, intercept`.\n\n" +
           "**1)** Set `x_mean` to `sum(x) / len(x)`, and `y_mean` to `sum(y) / len(y)`.\n" +
           "**2)** Set `top` to the sum of `(xi - x_mean) * (yi - y_mean)` over `zip(x, y)`.\n" +
@@ -100,16 +102,18 @@ export const lab02Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("predict()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`return ...`\n\n" +
           "**1)** Return `slope * x + intercept`.\n\n" +
           "**Check:** `predict(6, 2.0, 0.0)` is `12.0`, and `predict(10, 0.5, 1.0)` is `6.0`.",
       },
       {
         code: 'raise NotImplementedError("mean_squared_error()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`squares = [... for t, p in zip(y_true, y_pred)]`, then `return ...`\n\n" +
           "**1)** For each pair `t, p`, make `(t - p) ** 2` and put it in `squares`.\n" +
           "**2)** Return the sum of `squares` divided by `len(squares)`.\n\n" +

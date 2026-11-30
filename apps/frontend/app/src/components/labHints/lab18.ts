@@ -13,8 +13,9 @@ export const lab18Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"cosine_similarity()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`dot = sum(... for x, y in zip(a, b))`\n`length_a = math.sqrt(...)`\n`length_b = math.sqrt(...)`\n`if ... or ...:`\n`    return 0.0`\n`return ...`\n" +
           "**1)** Set `dot` to the sum of `x * y` over `zip(a, b)`.\n" +
           "**2)** Set `length_a` to `math.sqrt(sum(x * x for x in a))`.\n" +

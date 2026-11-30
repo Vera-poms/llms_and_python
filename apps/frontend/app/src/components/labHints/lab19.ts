@@ -36,8 +36,9 @@ export const lab19Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: "raise NotImplementedError(\"VectorStore.search()",
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape (replace each `...`):\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape (replace each `...`):\n" +
           "`scored = [(..., text) for text, vector in self.items]`\n`scored.sort(...)`\n`return scored[:k]`\n" +
           "**1)** Set `scored` to a list with one pair `(cosine_similarity(query_vector, vector), text)` for each `(text, vector)` in `self.items`.\n" +
           "**2)** Sort `scored` with `scored.sort(reverse=True)`, so the highest score comes first.\n" +

@@ -64,8 +64,9 @@ export const lab03Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("bigram_counts()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`for sentence in sentences:` and inside it `words = ...`, then `for prev, nxt in zip(..., ...):`, then `inner = counts.setdefault(prev, {})` and `inner[nxt] = ... + 1`. After the loops, `return counts`.\n\n" +
           "**1)** Set `words` to `tokenize(sentence)`.\n" +
           "**2)** Loop over `zip(words, words[1:])` to get each `prev, nxt` pair of neighbors.\n" +
@@ -90,8 +91,9 @@ export const lab03Hints: { match: string; hints: CodeHint[] }[] = [
       },
       {
         code: 'raise NotImplementedError("conditional_probabilities()',
+        body: true,
         text:
-          "Your turn: replace this line with your code. Write it in this shape:\n" +
+          "**Your turn:** replace the `raise NotImplementedError(...)` line with your code. Write it in this shape:\n" +
           "`result = {}`, then `for prev, inner in counts.items():` and inside it `total = ...` and `result[prev] = {nxt: ... for nxt, count in inner.items()}`. After the loop, `return result`.\n\n" +
           "**1)** For each `prev`, set `total` to the sum of `inner.values()`.\n" +
           "**2)** Set `result[prev]` to a dict of each `nxt` with `count / total`.\n" +
