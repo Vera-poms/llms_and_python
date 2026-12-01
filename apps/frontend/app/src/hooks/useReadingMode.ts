@@ -23,6 +23,8 @@ export interface ReadingMode {
   progress: number; // 0-100
   scope: HTMLElement | null; // the one reading part being read, or null for the whole page
   current: HTMLElement | null; // the word or code box revealed last
+  controlsOpen: boolean; // whether the floating controls are showing (the reader can close them)
+  setControlsOpen: (open: boolean) => void;
   start: (scope?: HTMLElement | null) => void;
   stop: () => void;
   pause: () => void;
@@ -46,6 +48,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
   const [scope, setScope] = useState<HTMLElement | null>(null);
   const scopeRef = useRef<HTMLElement | null>(null);
   const [current, setCurrent] = useState<HTMLElement | null>(null);
+  const [controlsOpen, setControlsOpen] = useState(true);
   // Bumped when a paged reading turns a page, so the reveal restarts on the new page.
   const [pageTurn, setPageTurn] = useState(0);
 
@@ -143,6 +146,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     setPaused(false);
     setFollowing(true);
     setProgress(0);
+    setControlsOpen(true);
     setActive(true);
   }, []);
 
@@ -253,5 +257,5 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, []);
 
-  return { active, paused, following, speed, progress, scope, current, start, stop, pause, resume, restart, follow, setSpeed };
+  return { active, paused, following, speed, progress, scope, current, controlsOpen, setControlsOpen, start, stop, pause, resume, restart, follow, setSpeed };
 }
