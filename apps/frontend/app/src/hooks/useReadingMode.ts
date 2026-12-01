@@ -83,6 +83,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
       Array.from(root.querySelectorAll<HTMLElement>("[data-w], [data-reveal-block]")).filter(
         (el) =>
           !el.closest('[data-active="false"]') &&
+          !el.closest("[data-collapsed]") &&
           (el.hasAttribute("data-reveal-block") || !el.closest("[data-reveal-block]")),
       ),
     );

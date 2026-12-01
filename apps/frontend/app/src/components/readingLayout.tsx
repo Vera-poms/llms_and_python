@@ -1,5 +1,5 @@
-import { Box, Heading, useColorModeValue, VStack } from "@chakra-ui/react";
-import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { Box, Button, Heading, useColorModeValue, VStack } from "@chakra-ui/react";
+import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode, useState } from "react";
 
 import { CodeBlock } from "./CodeBlock";
 import { useLabPages } from "./labPager";
@@ -72,15 +72,49 @@ function PartHeading({ children }: { children: ReactNode }) {
   );
 }
 
+function ChevronIcon({ open }: { open: boolean }) {
+  return (
+    <svg
+      width="10"
+      height="10"
+      viewBox="0 0 10 10"
+      aria-hidden="true"
+      focusable="false"
+      style={{ transform: open ? "rotate(90deg)" : undefined, transition: "transform 0.15s" }}
+    >
+      <path d="M3 1.5 L7 5 L3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 // Text with no part heading of its own (a concept's or section's opening paragraphs, the introduction) is a
 // reading part too: its play button sits on its own row, where that text starts.
-function UntitledPart({ children }: { children: ReactNode }) {
+// With `collapsible` (text between two code boxes), a Hide / Show button sits next to it, so the reader can fold
+// the text away and see the code boxes above and below together, e.g. to copy functions into the exercise.
+// Folded text stays mounted (only hidden), and reading mode skips it.
+function UntitledPart({ children, collapsible }: { children: ReactNode; collapsible?: boolean }) {
+  const [open, setOpen] = useState(true);
+  const muted = useColorModeValue("gray.600", "gray.400");
   return (
     <VStack align="stretch" spacing={5} data-reading-part="">
-      <Box display="flex">
-        <ReadingPlayButton />
+      <Box display="flex" alignItems="center" gap={2}>
+        {open && <ReadingPlayButton />}
+        {collapsible && (
+          <Button
+            size="xs"
+            variant="ghost"
+            color={muted}
+            leftIcon={<ChevronIcon open={open} />}
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+          >
+            {open ? "Hide text" : "Show text"}
+          </Button>
+        )}
       </Box>
-      {children}
+      <VStack align="stretch" spacing={5} display={open ? "flex" : "none"} data-collapsed={open ? undefined : ""}>
+        {children}
+      </VStack>
     </VStack>
   );
 }
@@ -107,7 +141,12 @@ function proseChunks(children: ReactNode, afterHeading: boolean): ReactNode[] {
   const flush = () => {
     if (chunk.length === 0) return;
     if (leading && afterHeading) out.push(...chunk);
-    else out.push(<UntitledPart key={`prose-${out.length}`}>{chunk}</UntitledPart>);
+    else
+      out.push(
+        <UntitledPart key={`prose-${out.length}`} collapsible>
+          {chunk}
+        </UntitledPart>,
+      );
     chunk = [];
   };
   for (const node of Children.toArray(children)) {
