@@ -6,7 +6,7 @@ import { Link as RouterLink, useNavigate } from "react-router-dom";
 import { SESSION_EXPIRED_MESSAGE, wasSessionExpired } from "../api/sessionExpired";
 import { PasswordInput } from "../components/PasswordInput";
 import { useAuth } from "../context/AuthContext";
-import { lastPageFor } from "../hooks/useRememberLastPage";
+import { resolveLastPage } from "../hooks/useRememberLastPage";
 
 function loginError(err: unknown): string {
   if (!isAxiosError(err)) return "Something went wrong. Please try again.";
@@ -36,7 +36,7 @@ export function LoginPage() {
     setLoading(true);
     try {
       const userId = await login(email, password);
-      navigate(lastPageFor(userId), { replace: true });
+      navigate(await resolveLastPage(userId), { replace: true });
     } catch (err) {
       setEmail("");
       setPassword("");

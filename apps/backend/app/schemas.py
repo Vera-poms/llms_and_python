@@ -148,6 +148,15 @@ class BookmarkSave(BaseModel):
     color: str = Field(default="", pattern=r"^(#[0-9a-fA-F]{6})?$")
 
 
+class ReadingProgressSave(BaseModel):
+    page: int = Field(ge=0, le=500)
+
+
+class ReadingProgressOut(BaseModel):
+    lab_id: int
+    page: int
+
+
 HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
 
 

@@ -197,7 +197,7 @@ export function LabDetailPage() {
           </Alert>
         )}
         {paged ? (
-          <LabPager storageKey={userId ? `lab-page:${userId}:${id}` : undefined}>{lessonAndNotebook}</LabPager>
+          <LabPager storageKey={userId ? `lab-page:${userId}:${id}` : undefined} labId={userId ? id : undefined}>{lessonAndNotebook}</LabPager>
         ) : (
           lessonAndNotebook
         )}

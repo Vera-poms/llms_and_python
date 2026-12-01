@@ -95,6 +95,20 @@ class ReadingBookmark(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
 
+class ReadingProgress(Base):
+    """The page a student was last on in a lab, saved automatically as they read (no bookmark needed).
+    updated_at is bumped on every visit, so the newest row is the lab they were last reading."""
+
+    __tablename__ = "reading_progress"
+    __table_args__ = (UniqueConstraint("user_id", "lab_id", name="uq_reading_progress_user_lab"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    lab_id: Mapped[int] = mapped_column(ForeignKey("labs.id"), nullable=False)
+    page: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
 class ReadingHighlight(Base):
     """A passage a student highlighted in a lab's reading, with a color and an optional note.
     The passage is found again by its text plus a little text on either side, since the page has no stable offsets."""

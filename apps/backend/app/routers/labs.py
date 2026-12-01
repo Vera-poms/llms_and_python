@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 import exercises
 import llm
-from db.models import CellCode, CellResult, Lab, LabProgress, ReadingBookmark, ReadingHighlight, User
+from db.models import CellCode, CellResult, Lab, LabProgress, ReadingBookmark, ReadingHighlight, ReadingProgress, User
 from deps import get_current_user, get_db
 from schemas import (
     BookmarkOut,
@@ -25,6 +25,8 @@ from schemas import (
     LabOut,
     LabProgressOut,
     ProgressUpdate,
+    ReadingProgressOut,
+    ReadingProgressSave,
     ScoreOut,
     SolutionPartOut,
     SolutionPartsRequest,
@@ -340,6 +342,63 @@ def delete_bookmark(
         ReadingBookmark.user_id == current_user.id, ReadingBookmark.lab_id == lab_id
     ).delete(synchronize_session=False)
     db.commit()
+
+
+@router.get("/last-read", response_model=ReadingProgressOut)
+def get_last_read(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReadingProgressOut:
+    """The lab (and page) the student was reading most recently, so login can take them back there."""
+    latest = (
+        db.query(ReadingProgress)
+        .filter(ReadingProgress.user_id == current_user.id)
+        .order_by(ReadingProgress.updated_at.desc())
+        .first()
+    )
+    if latest is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nothing read yet")
+    return ReadingProgressOut(lab_id=latest.lab_id, page=latest.page)
+
+
+@router.get("/{lab_id}/reading-progress", response_model=ReadingProgressOut)
+def get_reading_progress(
+    lab_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReadingProgressOut:
+    saved = (
+        db.query(ReadingProgress)
+        .filter(ReadingProgress.user_id == current_user.id, ReadingProgress.lab_id == lab_id)
+        .first()
+    )
+    if saved is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No reading progress for this lab")
+    return ReadingProgressOut(lab_id=lab_id, page=saved.page)
+
+
+@router.put("/{lab_id}/reading-progress", response_model=ReadingProgressOut)
+def save_reading_progress(
+    lab_id: int,
+    payload: ReadingProgressSave,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ReadingProgressOut:
+    if db.get(Lab, lab_id) is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lab not found")
+    saved = (
+        db.query(ReadingProgress)
+        .filter(ReadingProgress.user_id == current_user.id, ReadingProgress.lab_id == lab_id)
+        .first()
+    )
+    if saved is None:
+        saved = ReadingProgress(user_id=current_user.id, lab_id=lab_id)
+        db.add(saved)
+    saved.page = payload.page
+    # Set by hand so a visit that doesn't change the page still counts as the latest read.
+    saved.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return ReadingProgressOut(lab_id=lab_id, page=saved.page)
 
 
 def _highlight_out(h: ReadingHighlight) -> HighlightOut:
