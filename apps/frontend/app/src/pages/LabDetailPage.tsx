@@ -15,7 +15,7 @@ import { useTextSelection } from "../hooks/useTextSelection";
 import { LABS, labWeek } from "../data/labs";
 import { LabPager } from "../components/labPager";
 import { ReadingModeContext } from "../components/prose";
-import { ReadingModeBar, ReadingModeButton } from "../components/ReadingModeBar";
+import { ReadingControlsContext, ReadingModeBar, ReadingModeButton } from "../components/ReadingModeBar";
 import { useReadingMode } from "../hooks/useReadingMode";
 import { Lab01Reading } from "../data/readings/Lab01Reading";
 import { Lab02Reading } from "../data/readings/Lab02Reading";
@@ -62,14 +62,16 @@ const READINGS: Record<number, () => JSX.Element> = {
 // Labs whose reading and notebook are shown one page at a time (Previous / Next). The others still scroll.
 const PAGED_LABS = new Set(Object.keys(READINGS).map(Number));
 
-// Reading mode: words (and code boxes) stay invisible until the reveal reaches them.
+// Reading mode: words (and code boxes) stay invisible until the reveal reaches them. The mode is marked on
+// the whole reading / notebook, or on one reading part when that part's play button started it.
+const inMode = (sel: string) => `&[data-reading-mode] ${sel}, & [data-reading-mode] ${sel}`;
 const revealStyles = {
-  "&[data-reading-mode] [data-w]": { transition: "opacity 0.4s ease" },
-  "&[data-reading-mode] [data-w]:not([data-seen])": { opacity: 0 },
-  "&[data-reading-mode] [data-reveal-block]": { transition: "opacity 0.6s ease" },
-  "&[data-reading-mode] [data-reveal-block]:not([data-seen])": { opacity: 0, pointerEvents: "none" },
+  [inMode("[data-w]")]: { transition: "opacity 0.4s ease" },
+  [inMode("[data-w]:not([data-seen])")]: { opacity: 0 },
+  [inMode("[data-reveal-block]")]: { transition: "opacity 0.6s ease" },
+  [inMode("[data-reveal-block]:not([data-seen])")]: { opacity: 0, pointerEvents: "none" },
   "@media (prefers-reduced-motion: reduce)": {
-    "&[data-reading-mode] [data-w], &[data-reading-mode] [data-reveal-block]": { transition: "none" },
+    [`${inMode("[data-w]")}, ${inMode("[data-reveal-block]")}`]: { transition: "none" },
   },
 };
 
@@ -132,9 +134,11 @@ export function LabDetailPage() {
           <ReadingModeButton mode={readingMode} />
         </Box>
         <ReadingModeContext.Provider value={readingMode.active}>
-          <Box ref={readingRef} sx={revealStyles}>
-            <Reading />
-          </Box>
+          <ReadingControlsContext.Provider value={readingMode}>
+            <Box ref={readingRef} sx={revealStyles}>
+              <Reading />
+            </Box>
+          </ReadingControlsContext.Provider>
 
           <Box ref={notebookRef} borderTopWidth={paged ? undefined : "1px"} pt={paged ? 0 : 4} sx={revealStyles}>
             <NotebookRunner labId={id} needsApiKey={lab.needsApiKey} onProgress={refresh} />

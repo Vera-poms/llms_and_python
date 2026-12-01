@@ -1,9 +1,13 @@
 import { Box, Heading, useColorModeValue, VStack } from "@chakra-ui/react";
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 
+import { CodeBlock } from "./CodeBlock";
 import { useLabPages } from "./labPager";
+import { PracticeCell } from "./PracticeCell";
+import { RunnableExample } from "./RunnableExample";
 
 import { RevealWords } from "./prose";
+import { ReadingPlayButton } from "./ReadingModeBar";
 
 // Layout pieces for the lab readings: one card per concept, a coloured band for each part of it
 // (plain Python / up close / applied to the lab) and a frame around the "Your turn" exercise.
@@ -50,7 +54,7 @@ export function ConceptCard({
             <RevealWords>{`Concept ${number}: ${title}`}</RevealWords>
           </Heading>
         </Box>
-        {children}
+        {withIntroPart(children)}
       </VStack>
     </Box>
   );
@@ -58,13 +62,76 @@ export function ConceptCard({
 
 export type PartKind = "plain" | "close" | "applied";
 
+// A part's heading with its play button in front, where the part's reading starts.
+function PartHeading({ children }: { children: ReactNode }) {
+  return (
+    <Box display="flex" alignItems="center" gap={3}>
+      <ReadingPlayButton />
+      <Box minW={0}>{children}</Box>
+    </Box>
+  );
+}
+
+// Text with no part heading of its own (a concept's or section's opening paragraphs, the introduction) is a
+// reading part too: its play button sits on its own row, where that text starts.
+function UntitledPart({ children }: { children: ReactNode }) {
+  return (
+    <VStack align="stretch" spacing={5} data-reading-part="">
+      <Box display="flex">
+        <ReadingPlayButton />
+      </Box>
+      {children}
+    </VStack>
+  );
+}
+
+// Groups a concept card's leading text (everything before its first ConceptPart) into an UntitledPart.
+function withIntroPart(children: ReactNode): ReactNode {
+  const kids = Children.toArray(children);
+  const at = kids.findIndex((kid) => isValidElement(kid) && kid.type === ConceptPart);
+  const lead = at < 0 ? kids.length : at;
+  if (lead === 0) return kids;
+  return [<UntitledPart key="intro-part">{proseChunks(kids.slice(0, lead), true)}</UntitledPart>, ...kids.slice(lead)];
+}
+
+// Code boxes and exercises split a part's text into stretches.
+const CODE_BOXES = new Set<unknown>([CodeBlock, RunnableExample, PracticeCell]);
+
+// Every stretch of text that comes after a code box (or an exercise) gets its own play button, so it can be
+// read on its own. With `afterHeading`, the stretch before the first code box is left as it is: the button of
+// the heading just above it already starts there. "Your turn" blocks are split the same way inside.
+function proseChunks(children: ReactNode, afterHeading: boolean): ReactNode[] {
+  const out: ReactNode[] = [];
+  let chunk: ReactNode[] = [];
+  let leading = true;
+  const flush = () => {
+    if (chunk.length === 0) return;
+    if (leading && afterHeading) out.push(...chunk);
+    else out.push(<UntitledPart key={`prose-${out.length}`}>{chunk}</UntitledPart>);
+    chunk = [];
+  };
+  for (const node of Children.toArray(children)) {
+    if (isValidElement(node) && (CODE_BOXES.has(node.type) || node.type === YourTurn)) {
+      flush();
+      leading = false;
+      out.push(node);
+    } else {
+      chunk.push(node);
+    }
+  }
+  flush();
+  return out;
+}
+
 export function ConceptPart({ title, children }: { kind?: PartKind; title: string; children: ReactNode }) {
   return (
-    <VStack align="stretch" spacing={5}>
-      <Heading as="h4" size="xs" color="gray.600">
-        <RevealWords>{title}</RevealWords>
-      </Heading>
-      {children}
+    <VStack align="stretch" spacing={5} data-reading-part="">
+      <PartHeading>
+        <Heading as="h4" size="xs" color="gray.600">
+          <RevealWords>{title}</RevealWords>
+        </Heading>
+      </PartHeading>
+      {proseChunks(children, true)}
     </VStack>
   );
 }
@@ -73,7 +140,7 @@ export function ConceptPart({ title, children }: { kind?: PartKind; title: strin
 export function YourTurn({ children }: { children: ReactNode }) {
   return (
     <VStack align="stretch" spacing={4}>
-      {children}
+      {proseChunks(children, false)}
     </VStack>
   );
 }
@@ -205,11 +272,37 @@ export function FlatReadingPager({ children }: { children: ReactNode }) {
             borderRadius="xl"
             p={{ base: 4, md: 8 }}
           >
-            {page.nodes.map((node) =>
-              isHeading(node, "h2") || isHeading(node, "h3") || isHeading(node, "p")
-                ? cloneElement(node, {}, <RevealWords>{node.props.children}</RevealWords>)
-                : node,
-            )}
+            {(() => {
+              const shown = page.nodes.map((node) =>
+                isHeading(node, "h2") || isHeading(node, "h3") || isHeading(node, "p")
+                  ? cloneElement(node, {}, <RevealWords>{node.props.children}</RevealWords>)
+                  : node,
+              );
+              // A page that opens with an h4 (In plain Python / Up close / Applied to this lab) is one reading
+              // part: the h4 and everything after it go in one block, with the part's play button in front.
+              const at = page.nodes.findIndex((node) => isHeading(node, "h4"));
+              if (at < 0) {
+                // A section's opening page: the section title starts the part, with the play button in front.
+                const first = page.nodes[0];
+                if (isHeading(first, "h2") || isHeading(first, "h3")) {
+                  return [
+                    <VStack key="reading-part" align="stretch" spacing={5} data-reading-part="">
+                      <PartHeading>{shown[0]}</PartHeading>
+                      {proseChunks(shown.slice(1), true)}
+                    </VStack>,
+                  ];
+                }
+                // The introduction, which has no title.
+                return [<UntitledPart key="reading-part">{proseChunks(shown, true)}</UntitledPart>];
+              }
+              return [
+                ...shown.slice(0, at),
+                <VStack key="reading-part" align="stretch" spacing={5} data-reading-part="">
+                  <PartHeading>{shown[at]}</PartHeading>
+                  {proseChunks(shown.slice(at + 1), true)}
+                </VStack>,
+              ];
+            })()}
           </VStack>
         </Box>
       ))}

@@ -21,7 +21,9 @@ export interface ReadingMode {
   following: boolean;
   speed: number;
   progress: number; // 0-100
-  start: () => void;
+  scope: HTMLElement | null; // the one reading part being read, or null for the whole page
+  current: HTMLElement | null; // the word or code box revealed last
+  start: (scope?: HTMLElement | null) => void;
   stop: () => void;
   pause: () => void;
   resume: () => void;
@@ -40,6 +42,10 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
   const [following, setFollowing] = useState(true);
   const [speed, setSpeedState] = useState(loadSpeed);
   const [progress, setProgress] = useState(0);
+  // Set when a part's own play button started the mode: only that part is revealed, the rest stays visible.
+  const [scope, setScope] = useState<HTMLElement | null>(null);
+  const scopeRef = useRef<HTMLElement | null>(null);
+  const [current, setCurrent] = useState<HTMLElement | null>(null);
   // Bumped when a paged reading turns a page, so the reveal restarts on the new page.
   const [pageTurn, setPageTurn] = useState(0);
 
@@ -69,7 +75,9 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
 
   const collect = useCallback(() => {
     // The reading comes first, then the notebook (setup, exercise, solution, project).
-    const roots = [readingRef.current, notebookRef?.current ?? null].filter((r): r is HTMLElement => !!r);
+    const roots = scopeRef.current
+      ? [scopeRef.current]
+      : [readingRef.current, notebookRef?.current ?? null].filter((r): r is HTMLElement => !!r);
     // Words inside a code box or exercise are not split, so only the block itself is an item.
     return roots.flatMap((root) =>
       Array.from(root.querySelectorAll<HTMLElement>("[data-w], [data-reveal-block]")).filter(
@@ -90,6 +98,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
       return;
     }
     el.setAttribute("data-seen", "");
+    setCurrent(el);
     indexRef.current += 1;
     setProgress(Math.round((indexRef.current / items.length) * 100));
 
@@ -116,6 +125,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     if (at < 0) at = items.length;
     items.forEach((item, i) => (i < at ? item.setAttribute("data-seen", "") : item.removeAttribute("data-seen")));
     indexRef.current = at;
+    setCurrent(items[at - 1] ?? null);
     setProgress(items.length ? Math.round((at / items.length) * 100) : 100);
     followingRef.current = true;
     setFollowing(true);
@@ -124,7 +134,9 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     return true;
   }, [tick]);
 
-  const start = useCallback(() => {
+  const start = useCallback((part: HTMLElement | null = null) => {
+    scopeRef.current = part;
+    setScope(part);
     pausedRef.current = false;
     followingRef.current = true;
     setPaused(false);
@@ -137,16 +149,18 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
   useEffect(() => {
     const root = readingRef.current;
     if (!active || !root) return;
-    const roots = [root, notebookRef?.current ?? null].filter((r): r is HTMLElement => !!r);
+    const roots = scope ? [scope] : [root, notebookRef?.current ?? null].filter((r): r is HTMLElement => !!r);
     roots.forEach((r) => r.setAttribute("data-reading-mode", ""));
     itemsRef.current = collect();
     indexRef.current = 0;
+    setCurrent(null);
     setProgress(0);
     const pending = jumpRef.current;
     jumpRef.current = null;
     // A sidebar click turned the page: carry on from the section that was clicked. Otherwise start at the top.
     if (!(pending && applyJump(pending))) {
-      if (pageTurn === 0) root.scrollIntoView({ block: "start" });
+      if (scope) scope.scrollIntoView({ block: "start", behavior: "smooth" });
+      else if (pageTurn === 0) root.scrollIntoView({ block: "start" });
       timerRef.current = window.setTimeout(tick, 300);
     }
 
@@ -167,7 +181,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
         r.querySelectorAll("[data-seen]").forEach((el) => el.removeAttribute("data-seen"));
       });
     };
-  }, [active, readingRef, notebookRef, collect, tick, pageTurn, applyJump]);
+  }, [active, scope, readingRef, notebookRef, collect, tick, pageTurn, applyJump]);
 
   // Clicking a section in the sidebar while reading mode is on skips the reveal to that section.
   useEffect(() => {
@@ -181,12 +195,25 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
   }, [active, applyJump]);
 
   useEffect(() => {
-    const onTurn = () => setPageTurn((n) => n + 1);
+    const onTurn = () => {
+      // A single part was being read and its page is gone: that reading is over.
+      if (scopeRef.current) {
+        scopeRef.current = null;
+        setScope(null);
+        setActive(false);
+        return;
+      }
+      setPageTurn((n) => n + 1);
+    };
     window.addEventListener("reading-page-changed", onTurn);
     return () => window.removeEventListener("reading-page-changed", onTurn);
   }, []);
 
-  const stop = useCallback(() => setActive(false), []);
+  const stop = useCallback(() => {
+    scopeRef.current = null;
+    setScope(null);
+    setActive(false);
+  }, []);
 
   const pause = useCallback(() => {
     pausedRef.current = true;
@@ -207,6 +234,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     const items = itemsRef.current;
     items.forEach((item) => item.removeAttribute("data-seen"));
     indexRef.current = 0;
+    setCurrent(null);
     pausedRef.current = false;
     followingRef.current = true;
     setPaused(false);
@@ -224,5 +252,5 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, []);
 
-  return { active, paused, following, speed, progress, start, stop, pause, resume, restart, follow, setSpeed };
+  return { active, paused, following, speed, progress, scope, current, start, stop, pause, resume, restart, follow, setSpeed };
 }
