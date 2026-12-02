@@ -2,6 +2,7 @@ import { Heading, Link, OrderedList, UnorderedList } from "@chakra-ui/react";
 import { FlatReadingPager } from "../../components/readingLayout";
 import { Code, ListItem, RunSubmitKeys, Text } from "../../components/prose";
 
+import { CodeBlock } from "../../components/CodeBlock";
 import { PracticeCell } from "../../components/PracticeCell";
 import { CodeHint } from "../../components/codeHints";
 import { RunnableExample } from "../../components/RunnableExample";
@@ -56,6 +57,10 @@ print(word[:5])     # retri
 print(word[-3:])    # val
 print(len(word))    # 9`} hints={WORD_HINTS} />
 
+      <CodeBlock code={`title = "digital twin"
+print(title[:7])   # expected output: digital
+print(title[-4:])  # expected output: twin
+print(len(title))  # expected output: 12`} />
       <PracticeCell labId={16} cellId="concept-1" code={`title = "digital twin"
 print(title[:7])   # expected output: digital
 print(title[-4:])  # expected output: twin
@@ -324,6 +329,10 @@ print("Hello".lower())  # hello`} hints={[
         </ListItem>
       </UnorderedList>
 
+      <CodeBlock code={`note = "  buy   MILK  and   eggs \\n"
+words = note.lower().split()
+print(words)            # expected output: ['buy', 'milk', 'and', 'eggs']
+print(" ".join(words))  # expected output: buy milk and eggs`} />
       <PracticeCell labId={16} cellId="concept-2" code={`note = "  buy   MILK  and   eggs \\n"
 words = note.lower().split()
 print(words)            # expected output: ['buy', 'milk', 'and', 'eggs']
@@ -588,6 +597,10 @@ for start in range(0, len(letters), 3):
         piece shares 2 items with the next. That sharing is the <b>overlap</b>.
       </Text>
 
+      <CodeBlock code={`numbers = [1, 2, 3, 4, 5, 6, 7, 8]
+for start in range(0, len(numbers), 2):
+    print(numbers[start:start + 4])
+# expected output: four lines, each 4 long except the last`} />
       <PracticeCell labId={16} cellId="concept-3" code={`numbers = [1, 2, 3, 4, 5, 6, 7, 8]
 for start in range(0, len(numbers), 2):
     print(numbers[start:start + 4])

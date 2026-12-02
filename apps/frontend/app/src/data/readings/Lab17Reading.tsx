@@ -2,6 +2,7 @@ import { Heading, Link, OrderedList, UnorderedList } from "@chakra-ui/react";
 import { FlatReadingPager } from "../../components/readingLayout";
 import { Code, ListItem, RunSubmitKeys, Text } from "../../components/prose";
 
+import { CodeBlock } from "../../components/CodeBlock";
 import { PracticeCell } from "../../components/PracticeCell";
 import { CodeHint } from "../../components/codeHints";
 import { RunnableExample } from "../../components/RunnableExample";
@@ -52,6 +53,9 @@ print(len(text) // 4)     # 4
 print(len(text) // 4 + 1) # 5
 print(7 // 2, 7 / 2)      # 3 3.5`} hints={TEXT_SIZE_HINTS} />
 
+      <CodeBlock code={`text = "Hello! How can I help you today?"
+print(len(text))           # expected output: 32
+print(len(text) // 4 + 1)  # expected output: 9`} />
       <PracticeCell labId={17} cellId="concept-1" code={`text = "Hello! How can I help you today?"
 print(len(text))           # expected output: 32
 print(len(text) // 4 + 1)  # expected output: 9`} expectedOutput={`32
@@ -302,6 +306,14 @@ for turn in reversed(turns):
         </ListItem>
       </UnorderedList>
 
+      <CodeBlock code={`costs = [5, 3, 9, 5]
+budget = 15
+used = 0
+for cost in reversed(costs):
+    if used + cost > budget:
+        break
+    used += cost
+print(used)  # expected output: 14`} />
       <PracticeCell labId={17} cellId="concept-2" code={`costs = [5, 3, 9, 5]
 budget = 15
 used = 0
@@ -556,6 +568,12 @@ print(newest_first)  # ['x', 'y', 'z']`} hints={[
         </ListItem>
       </UnorderedList>
 
+      <CodeBlock code={`history = ["system", "hi", "hello", "bye"]
+system = history[:1]
+rest = history[1:]
+trimmed = system + rest[-2:]
+print(trimmed)  # expected output: ['system', 'hello', 'bye']
+print(history)  # expected output: ['system', 'hi', 'hello', 'bye']`} />
       <PracticeCell labId={17} cellId="concept-3" code={`history = ["system", "hi", "hello", "bye"]
 system = history[:1]
 rest = history[1:]

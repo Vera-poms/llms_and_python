@@ -2,6 +2,7 @@ import { Heading, Link, OrderedList, UnorderedList } from "@chakra-ui/react";
 import { FlatReadingPager } from "../../components/readingLayout";
 import { Code, ListItem, RunSubmitKeys, Text } from "../../components/prose";
 
+import { CodeBlock } from "../../components/CodeBlock";
 import { PracticeCell } from "../../components/PracticeCell";
 import { CodeHint } from "../../components/codeHints";
 import { RunnableExample } from "../../components/RunnableExample";
@@ -79,6 +80,18 @@ shelf.add("Python")
 shelf.add("Maths")
 print(shelf.books)   # ['Python', 'Maths']`} hints={SHELF_HINTS} />
 
+      <CodeBlock code={`class Basket:
+    def __init__(self):
+        self.items = []
+
+    def add(self, name, price):
+        self.items.append((name, price))
+
+basket = Basket()
+basket.add("pen", 2)
+basket.add("book", 7)
+print(basket.items)       # expected output: [('pen', 2), ('book', 7)]
+print(len(basket.items))  # expected output: 2`} />
       <PracticeCell labId={19} cellId="concept-1" code={`class Basket:
     def __init__(self):
         self.items = []
@@ -334,6 +347,10 @@ print(len(pairs[:10]))   # 3`} hints={[
         </ListItem>
       </UnorderedList>
 
+      <CodeBlock code={`scores = [(3, "x"), (8, "y"), (5, "z")]
+scores.sort(reverse=True)
+print(scores[:2])        # expected output: [(8, 'y'), (5, 'z')]
+print(len(scores[:10]))  # expected output: 3`} />
       <PracticeCell labId={19} cellId="concept-2" code={`scores = [(3, "x"), (8, "y"), (5, "z")]
 scores.sort(reverse=True)
 print(scores[:2])        # expected output: [(8, 'y'), (5, 'z')]
@@ -582,6 +599,9 @@ print(prompt)`} hints={[
         </ListItem>
       </UnorderedList>
 
+      <CodeBlock code={`notes = ["tea", "toast"]
+lines = "\\n".join(f"- {n}" for n in notes)
+print(lines)  # expected output: two lines, each starting with "- "`} />
       <PracticeCell labId={19} cellId="concept-3" code={`notes = ["tea", "toast"]
 lines = "\\n".join(f"- {n}" for n in notes)
 print(lines)  # expected output: two lines, each starting with "- "`} expectedOutput={`- tea

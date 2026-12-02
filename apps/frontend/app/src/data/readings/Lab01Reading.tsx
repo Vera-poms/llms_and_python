@@ -1882,7 +1882,7 @@ print(topics[votes.index(max(votes))])  # dicts`} hints={[
           text: "The biggest number in `votes`: 9.",
         },
       ]} />
-      <PracticeCell labId={1} cellId="concept-6" code={`import matplotlib.pyplot as plt
+0.      <PracticeCell labId={1} cellId="concept-6" code={`import matplotlib.pyplot as plt
 
 topics = ["regex", "dicts", "sorting"]
 votes = [6, 9, 4]

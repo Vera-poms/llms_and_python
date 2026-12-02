@@ -2,6 +2,7 @@ import { Heading, Link, OrderedList, UnorderedList } from "@chakra-ui/react";
 import { FlatReadingPager } from "../../components/readingLayout";
 import { Code, ListItem, RunSubmitKeys, Text } from "../../components/prose";
 
+import { CodeBlock } from "../../components/CodeBlock";
 import { PracticeCell } from "../../components/PracticeCell";
 import { CodeHint } from "../../components/codeHints";
 import { RunnableExample } from "../../components/RunnableExample";
@@ -51,6 +52,9 @@ b = [3, 4]
 print(list(zip(a, b)))                   # [(1, 3), (2, 4)]
 print(sum(x * y for x, y in zip(a, b)))  # 11`} hints={DOT_HINTS} />
 
+      <CodeBlock code={`a = [2, 0, 1]
+b = [1, 5, 4]
+print(sum(x * y for x, y in zip(a, b)))  # expected output: 6`} />
       <PracticeCell labId={18} cellId="concept-1" code={`a = [2, 0, 1]
 b = [1, 5, 4]
 print(sum(x * y for x, y in zip(a, b)))  # expected output: 6`} expectedOutput={`6`} />
@@ -266,6 +270,9 @@ print(math.sqrt(sum(x * x for x in v)))   # 5.0`} hints={[
         </ListItem>
       </UnorderedList>
 
+      <CodeBlock code={`import math
+v = [6, 8]
+print(math.sqrt(sum(x * x for x in v)))  # expected output: 10.0`} />
       <PracticeCell labId={18} cellId="concept-2" code={`import math
 v = [6, 8]
 print(math.sqrt(sum(x * x for x in v)))  # expected output: 10.0`} expectedOutput={`10.0`} />
@@ -506,6 +513,10 @@ print(scores.index(max(scores)))                        # 1`} hints={[
         </ListItem>
       </UnorderedList>
 
+      <CodeBlock code={`vectors = [[2, 4], [4, 0], [0, 2]]
+print([sum(c) / len(vectors) for c in zip(*vectors)])  # expected output: [2.0, 2.0]
+scores = [0.1, 0.7, 0.3]
+print(scores.index(max(scores)))                       # expected output: 1`} />
       <PracticeCell labId={18} cellId="concept-3" code={`vectors = [[2, 4], [4, 0], [0, 2]]
 print([sum(c) / len(vectors) for c in zip(*vectors)])  # expected output: [2.0, 2.0]
 scores = [0.1, 0.7, 0.3]
