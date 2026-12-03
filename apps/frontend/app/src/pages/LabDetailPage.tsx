@@ -36,6 +36,17 @@ import { Lab16Reading } from "../data/readings/Lab16Reading";
 import { Lab17Reading } from "../data/readings/Lab17Reading";
 import { Lab18Reading } from "../data/readings/Lab18Reading";
 import { Lab19Reading } from "../data/readings/Lab19Reading";
+import { Lab20Reading } from "../data/readings/Lab20Reading";
+import { Lab21Reading } from "../data/readings/Lab21Reading";
+import { Lab22Reading } from "../data/readings/Lab22Reading";
+import { Lab23Reading } from "../data/readings/Lab23Reading";
+import { Lab24Reading } from "../data/readings/Lab24Reading";
+import { Lab25Reading } from "../data/readings/Lab25Reading";
+import { Lab26Reading } from "../data/readings/Lab26Reading";
+import { Lab27Reading } from "../data/readings/Lab27Reading";
+import { Lab28Reading } from "../data/readings/Lab28Reading";
+import { Lab29Reading } from "../data/readings/Lab29Reading";
+import { Lab30Reading } from "../data/readings/Lab30Reading";
 
 const READINGS: Record<number, () => JSX.Element> = {
   1: Lab01Reading,
@@ -57,6 +68,17 @@ const READINGS: Record<number, () => JSX.Element> = {
   17: Lab17Reading,
   18: Lab18Reading,
   19: Lab19Reading,
+  20: Lab20Reading,
+  21: Lab21Reading,
+  22: Lab22Reading,
+  23: Lab23Reading,
+  24: Lab24Reading,
+  25: Lab25Reading,
+  26: Lab26Reading,
+  27: Lab27Reading,
+  28: Lab28Reading,
+  29: Lab29Reading,
+  30: Lab30Reading,
 };
 
 // Labs whose reading and notebook are shown one page at a time (Previous / Next). The others still scroll.

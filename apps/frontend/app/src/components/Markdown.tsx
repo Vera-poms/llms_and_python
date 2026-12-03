@@ -20,6 +20,7 @@ import { type ComponentProps, type ReactNode, useContext } from "react";
 import ReactMarkdown from "react-markdown";
 
 import { CodeBlock } from "./CodeBlock";
+import { languageFromFence } from "./codeLanguage";
 import { isNumericExpression, NUMBER_PATTERN, ReadingModeContext, wrapWords } from "./prose";
 
 // In reading mode every word is wrapped in <span data-w> so the reveal can show them one by one.
@@ -118,7 +119,8 @@ const components: ComponentProps<typeof ReactMarkdown>["components"] = {
     const text = String(children ?? "");
     const fenced = /language-/.test(className ?? "") || text.includes("\n");
     if (fenced) {
-      return <CodeBlock code={text} />;
+      const fence = /language-(\S+)/.exec(className ?? "")?.[1];
+      return <CodeBlock code={text} language={languageFromFence(fence)} />;
     }
     // Code spans that are just numbers or arithmetic on them (e.g. `7.39 + 2.72`) are worked
     // numbers too, so they get the same emphasis as numbers in plain text.

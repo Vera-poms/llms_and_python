@@ -23,6 +23,17 @@ SEED_LABS: list[tuple[int, str]] = [
     (17, "Context Window Management: How Your Twin Manages Its Working Memory"),
     (18, "Embeddings Deep Dive: Teaching Your Twin to Understand Meaning"),
     (19, "RAG 101: Your Digital Twin Finally Gets Its Memory"),
+    (20, "Building AI Agents: Giving Your Twin Tools"),
+    (21, "Testing Your AI: Evals for Your Digital Twin"),
+    (22, "Guardrails: Building a Safe Digital Twin"),
+    (23, "Red Teaming: Attacking Your Own Twin"),
+    (24, "Production-Grade Agents: Making Your Twin Reliable"),
+    (25, "Frontend UI: A Streamlit Chat App for Your Twin"),
+    (26, "Deployment: Putting Your Twin Online"),
+    (27, "Storytelling: Telling the Story of Your Twin"),
+    (28, "Demo Day: Best Practices for a Live AI Demo"),
+    (29, "WhatsApp Business API: Your Twin on WhatsApp"),
+    (30, "Building with Antigravity: Pairing with an AI Agent"),
 ]
 
 

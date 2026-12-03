@@ -1,11 +1,10 @@
 import { Badge, Box, Button, HStack, VStack } from "@chakra-ui/react";
 import { useState } from "react";
 
-import { api } from "../api/client";
 import { CodeEditor } from "./CodeEditor";
 import { CodeHint } from "./codeHints";
 import { HintLegend } from "./HintLegend";
-import { CellOutput, RunResult } from "./NotebookRunner";
+import { CellOutput, RunResult, runWithCheck } from "./NotebookRunner";
 
 type RunFn = (source: string) => Promise<RunResult>;
 
@@ -33,8 +32,8 @@ export function RunnableExample({
       if (run) {
         setResult(await run(source));
       } else {
-        const response = await api.post(`/notebooks/${labId}/run`, { source });
-        setResult(response.data);
+        // runWithCheck with no check still shows the page when the cell writes an .html file.
+        setResult(await runWithCheck(labId ?? 0, source));
       }
     } finally {
       setRunning(false);

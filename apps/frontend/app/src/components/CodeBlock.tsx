@@ -1,18 +1,19 @@
 import { Box, useColorMode } from "@chakra-ui/react";
-import { python } from "@codemirror/lang-python";
 import { syntaxHighlighting } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { useEffect, useRef } from "react";
 
 import { CodeHint, codeHints } from "./codeHints";
+import { CodeLanguage, detectLanguage, languageExtension } from "./codeLanguage";
 import { editorTheme, highlightFor, paletteFor } from "./codeTheme";
 import { HintLegend } from "./HintLegend";
 
 // Read-only, highlighted snippet for fenced code blocks inside readings and project briefs.
 // Deliberately without basicSetup: no gutters, no linter, no cursor - it's prose, not an exercise.
 // `hints` underlines pieces of the code and explains each one on hover (see codeHints.ts).
-export function CodeBlock({ code, hints }: { code: string; hints?: CodeHint[] }) {
+// `language` defaults to Python, or to the file type named on a %%writefile first line.
+export function CodeBlock({ code, hints, language }: { code: string; hints?: CodeHint[]; language?: CodeLanguage }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { colorMode } = useColorMode();
   // Hints are fixed per block; keep the latest in a ref so an inline array doesn't rebuild the view.
@@ -28,7 +29,7 @@ export function CodeBlock({ code, hints }: { code: string; hints?: CodeHint[] })
       state: EditorState.create({
         doc: code.replace(/\n$/, ""),
         extensions: [
-          python(),
+          languageExtension(language ?? detectLanguage(code)),
           syntaxHighlighting(highlightFor(dark)),
           editorTheme(paletteFor(colorMode), dark),
           EditorView.lineWrapping,
@@ -41,7 +42,7 @@ export function CodeBlock({ code, hints }: { code: string; hints?: CodeHint[] })
     });
 
     return () => view.destroy();
-  }, [code, colorMode]);
+  }, [code, colorMode, language]);
 
   const box = (
     <Box

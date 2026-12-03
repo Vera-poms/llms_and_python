@@ -1,5 +1,4 @@
 import { useColorMode } from "@chakra-ui/react";
-import { python } from "@codemirror/lang-python";
 import { indentWithTab } from "@codemirror/commands";
 import { indentUnit, syntaxHighlighting, syntaxTree } from "@codemirror/language";
 import { Diagnostic, linter, lintGutter } from "@codemirror/lint";
@@ -9,6 +8,7 @@ import { basicSetup } from "codemirror";
 import { useEffect, useRef } from "react";
 
 import { CodeHint, codeHints } from "./codeHints";
+import { CodeLanguage, detectLanguage, languageExtension } from "./codeLanguage";
 import { editorTheme, highlightFor, paletteFor } from "./codeTheme";
 
 const MAX_LINE_LENGTH = 79;
@@ -16,9 +16,12 @@ const MAX_BLANK_LINES = 2;
 
 function syntaxDiagnostics(view: EditorView): Diagnostic[] {
   const diagnostics: Diagnostic[] = [];
+  // A "%%writefile app.py" first line is an IPython magic, not Python: don't flag it.
+  const firstLine = view.state.doc.line(1);
+  const magicEnd = firstLine.text.startsWith("%%") ? firstLine.to : -1;
   syntaxTree(view.state).iterate({
     enter: (node) => {
-      if (node.type.isError) {
+      if (node.type.isError && node.from > magicEnd) {
         diagnostics.push({
           from: node.from,
           to: Math.max(node.to, node.from + 1),
@@ -89,6 +92,13 @@ function pep8Diagnostics(view: EditorView): Diagnostic[] {
 const pythonLinter = linter((view) => [...syntaxDiagnostics(view), ...pep8Diagnostics(view)]);
 
 const themeCompartment = new Compartment();
+const languageCompartment = new Compartment();
+
+// A %%writefile cell holds HTML, YAML, a Dockerfile...: highlight it as that language, and skip the
+// Python linter, which would flag every line of it.
+function languageSetup(language: CodeLanguage) {
+  return language === "python" ? [languageExtension("python"), pythonLinter] : languageExtension(language);
+}
 
 export function CodeEditor({
   value,
@@ -121,6 +131,7 @@ export function CodeEditor({
 
     const dark = colorMode === "dark";
     const palette = paletteFor(colorMode);
+    let language = detectLanguage(value);
 
     const state = EditorState.create({
       doc: value,
@@ -150,8 +161,7 @@ export function CodeEditor({
         EditorState.tabSize.of(4),
         keymap.of([indentWithTab]),
         basicSetup,
-        python(),
-        pythonLinter,
+        languageCompartment.of(languageSetup(language)),
         lintGutter(),
         hints && hints.length > 0 ? codeHints(hints) : [],
         themeCompartment.of([editorTheme(palette, dark), syntaxHighlighting(highlightFor(dark))]),
@@ -159,7 +169,14 @@ export function CodeEditor({
         EditorView.lineWrapping,
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
-            onChange(update.state.doc.toString());
+            const text = update.state.doc.toString();
+            const next = detectLanguage(text);
+            if (next !== language) {
+              language = next;
+              // Can't dispatch from inside an update listener; queue it.
+              queueMicrotask(() => update.view.dispatch({ effects: languageCompartment.reconfigure(languageSetup(next)) }));
+            }
+            onChange(text);
           }
         }),
       ],

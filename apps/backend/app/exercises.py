@@ -21,7 +21,7 @@ from core.config import COURSE_DIR
 POINTS = {"python": 5, "llm": 10, "project": 20}
 NOTEBOOK_EXERCISE_ID = "nb-exercise"
 PROJECT_ID = "project"
-LAB_IDS = range(1, 20)
+LAB_IDS = range(1, 31)
 
 NOTEBOOKS_DIR = Path(COURSE_DIR) / "notebooks"
 PROJECTS_DIR = Path(COURSE_DIR) / "projects"

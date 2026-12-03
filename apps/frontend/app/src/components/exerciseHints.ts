@@ -18,6 +18,17 @@ import { lab16Hints } from "./labHints/lab16";
 import { lab17Hints } from "./labHints/lab17";
 import { lab18Hints } from "./labHints/lab18";
 import { lab19Hints } from "./labHints/lab19";
+import { lab20Hints } from "./labHints/lab20";
+import { lab21Hints } from "./labHints/lab21";
+import { lab22Hints } from "./labHints/lab22";
+import { lab23Hints } from "./labHints/lab23";
+import { lab24Hints } from "./labHints/lab24";
+import { lab25Hints } from "./labHints/lab25";
+import { lab26Hints } from "./labHints/lab26";
+import { lab27Hints } from "./labHints/lab27";
+import { lab28Hints } from "./labHints/lab28";
+import { lab29Hints } from "./labHints/lab29";
+import { lab30Hints } from "./labHints/lab30";
 import { project01Hints } from "./labHints/project01";
 import { project02Hints } from "./labHints/project02";
 import { project03Hints } from "./labHints/project03";
@@ -37,6 +48,17 @@ import { project16Hints } from "./labHints/project16";
 import { project17Hints } from "./labHints/project17";
 import { project18Hints } from "./labHints/project18";
 import { project19Hints } from "./labHints/project19";
+import { project20Hints } from "./labHints/project20";
+import { project21Hints } from "./labHints/project21";
+import { project22Hints } from "./labHints/project22";
+import { project23Hints } from "./labHints/project23";
+import { project24Hints } from "./labHints/project24";
+import { project25Hints } from "./labHints/project25";
+import { project26Hints } from "./labHints/project26";
+import { project27Hints } from "./labHints/project27";
+import { project28Hints } from "./labHints/project28";
+import { project29Hints } from "./labHints/project29";
+import { project30Hints } from "./labHints/project30";
 
 // Hover hints for the starter code in an exercise cell (the editor the student types in). They replace
 // long docstrings, TODO comments and the per-function instructions in the notebook. Each lab has its own
@@ -62,6 +84,17 @@ const EDITOR_HINTS: { match: string; hints: CodeHint[] }[] = [
   ...lab17Hints,
   ...lab18Hints,
   ...lab19Hints,
+  ...lab20Hints,
+  ...lab21Hints,
+  ...lab22Hints,
+  ...lab23Hints,
+  ...lab24Hints,
+  ...lab25Hints,
+  ...lab26Hints,
+  ...lab27Hints,
+  ...lab28Hints,
+  ...lab29Hints,
+  ...lab30Hints,
   ...project01Hints,
   ...project02Hints,
   ...project03Hints,
@@ -81,6 +114,17 @@ const EDITOR_HINTS: { match: string; hints: CodeHint[] }[] = [
   ...project17Hints,
   ...project18Hints,
   ...project19Hints,
+  ...project20Hints,
+  ...project21Hints,
+  ...project22Hints,
+  ...project23Hints,
+  ...project24Hints,
+  ...project25Hints,
+  ...project26Hints,
+  ...project27Hints,
+  ...project28Hints,
+  ...project29Hints,
+  ...project30Hints,
 ];
 
 // Hints for an exercise cell's starter code, or undefined when the lab has none. `code` must be the

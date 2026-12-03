@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { useCodeDraft } from "../hooks/useCodeDraft";
 import { CodeEditor } from "./CodeEditor";
+import { WRITEFILE } from "./codeLanguage";
 import { editorHintsFor } from "./exerciseHints";
 import { HintLegend } from "./HintLegend";
 import { DraftStatus } from "./DraftStatus";
@@ -29,7 +30,8 @@ import { SolutionReveal } from "./SolutionReveal";
 interface NotebookCell {
   index: number;
   cell_type: "markdown" | "code";
-  role: "reading" | "setup" | "exercise" | "solution" | "project";
+  // "check": Python that tests the graded cell just above it; it runs automatically after that cell.
+  role: "reading" | "setup" | "exercise" | "solution" | "project" | "check";
   source: string;
   // Present on the scored exercise and project cells.
   graded_cell_id?: string | null;
@@ -37,7 +39,7 @@ interface NotebookCell {
 }
 
 export interface OutputItem {
-  type: "stream" | "image" | "error";
+  type: "stream" | "image" | "error" | "html";
   name?: string;
   text?: string;
   data?: string;
@@ -59,7 +61,16 @@ const ROLE_COLORS: Record<string, string> = {
   solution: "purple",
   project: "green",
   setup: "gray",
+  check: "teal",
 };
+
+// The check cell for a graded cell: the next code cell after it (skipping the hidden solution
+// placeholder), if that cell's role is "check".
+function checkFor(cells: NotebookCell[], graded: NotebookCell): string | undefined {
+  const at = cells.indexOf(graded);
+  const next = cells.slice(at + 1).find((c) => !(c.role === "solution" && c.cell_type === "code"));
+  return next && next.cell_type === "code" && next.role === "check" ? next.source : undefined;
+}
 
 // Card background per role, matching the role badge color.
 export const CARD_TINT: Record<string, { light: string; dark: string }> = {
@@ -67,12 +78,46 @@ export const CARD_TINT: Record<string, { light: string; dark: string }> = {
   project: { light: "green.50", dark: "green.900" },
 };
 
+// A web page shown in a small browser window: an address bar naming the file, then the page itself.
+// Drag the bottom edge to make it taller.
+function PagePreview({ html, fileName }: { html: string; fileName?: string }) {
+  const isApp = fileName?.endsWith(".py") ?? false;
+  const address = isApp ? `localhost:8501  (streamlit run ${fileName})` : fileName ? `localhost / ${fileName}` : "page preview";
+  return (
+    <Box borderWidth="1px" borderRadius="md" overflow="hidden" bg="white" _dark={{ borderColor: "gray.500" }}>
+      <HStack spacing={2} px={3} py={1.5} bg="gray.100" borderBottomWidth="1px" _dark={{ bg: "gray.600", borderColor: "gray.500" }}>
+        <HStack spacing={1}>
+          {["red.400", "yellow.400", "green.400"].map((color) => (
+            <Box key={color} w="10px" h="10px" borderRadius="full" bg={color} />
+          ))}
+        </HStack>
+        <Box flex="1" px={3} py={0.5} borderRadius="full" bg="white" fontSize="xs" fontFamily="mono" color="gray.600" _dark={{ bg: "gray.700", color: "gray.200" }} noOfLines={1}>
+          {address}
+        </Box>
+      </HStack>
+      <Box resize="vertical" overflow="hidden" h={isApp ? "520px" : "380px"} minH="120px">
+        <iframe
+          title={fileName ? `preview of ${fileName}` : "page preview"}
+          sandbox="allow-scripts allow-forms"
+          srcDoc={html}
+          style={{ width: "100%", height: "100%", border: 0, display: "block", background: "white" }}
+        />
+      </Box>
+    </Box>
+  );
+}
+
 export function CellOutput({ result }: { result: RunResult }) {
   return (
     <VStack align="stretch" spacing={2} mt={2}>
       {result.outputs.map((output, i) => {
         if (output.type === "image") {
           return <img key={i} src={`data:image/png;base64,${output.data}`} alt="plot output" style={{ maxWidth: "100%" }} />;
+        }
+        if (output.type === "html") {
+          // A page the student wrote (display(HTML(...))). sandbox without allow-same-origin gives it an
+          // opaque origin: its scripts run, but it cannot read this site's cookies, storage or DOM.
+          return <PagePreview key={i} html={output.data ?? ""} fileName={output.name} />;
         }
         if (output.type === "error") {
           return (
@@ -112,6 +157,112 @@ export function CellOutput({ result }: { result: RunResult }) {
   );
 }
 
+// IPython's reply to a %%writefile cell. It says "Overwriting" on every run after the first, so it is
+// dropped once a check or a page preview has run: they show far better whether the file is right.
+const WRITEFILE_MESSAGE = /^(Writing|Overwriting) \S+\s*$/;
+
+// The .html file a %%writefile cell writes, if any.
+function htmlFileOf(source: string): string | null {
+  const name = WRITEFILE.exec(source)?.[1];
+  return name && /\.html?$/i.test(name) ? name : null;
+}
+
+// The Streamlit app a %%writefile cell writes, if any: a .py file that imports streamlit.
+function streamlitFileOf(source: string): string | null {
+  const name = WRITEFILE.exec(source)?.[1];
+  return name && /\.py$/i.test(name) && /^\s*(import|from)\s+streamlit\b/m.test(source) ? name : null;
+}
+
+// Streamlit running inside the browser (stlite: Python compiled to WebAssembly), so the app is never run
+// by the course's Python kernel. The first start downloads Python and Streamlit, about half a minute.
+const STLITE = "https://cdn.jsdelivr.net/npm/@stlite/browser@1.13.0/build";
+
+function buildStreamlitPage(labId: number, entrypoint: string): string {
+  const files: Record<string, string> = {};
+  for (const [name, text] of writtenFiles.get(labId) ?? []) files[name] = text;
+  const requirements = /^\s*(import|from)\s+requests\b/m.test(files[entrypoint] ?? "") ? ["requests"] : [];
+  const options = { entrypoint, files, requirements, streamlitConfig: { "client.toolbarMode": "minimal" } };
+  // "</" is escaped so text in the app can never close this <script> tag early.
+  const json = JSON.stringify(options).replace(/<\//g, "<\\/");
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="${STLITE}/stlite.css">
+</head>
+<body>
+<div id="root"><p style="font-family: sans-serif; color: #555; padding: 16px">Starting your Streamlit app in the browser... The first time takes about 30 seconds.</p></div>
+<script type="module">
+import { mount } from "${STLITE}/stlite.js";
+mount(${json}, document.getElementById("root"));
+</script>
+</body>
+</html>`;
+}
+
+// The files this browser tab has written with %%writefile, per lab: a page's linked style.css or
+// script.js comes from here, so the preview is built in the browser and never by Python.
+const writtenFiles = new Map<number, Map<string, string>>();
+
+function rememberFile(labId: number, source: string): void {
+  const match = WRITEFILE.exec(source);
+  if (!match) return;
+  const body = source.slice(source.indexOf("\n") + 1);
+  const files = writtenFiles.get(labId) ?? new Map<string, string>();
+  const append = /^%%writefile\s+-a\b/.test(source);
+  files.set(match[1], append ? (files.get(match[1]) ?? "") + body : body);
+  writtenFiles.set(labId, files);
+}
+
+// The page as a browser shows it: local stylesheets and scripts it links to are put inline, since the
+// preview frame has no folder to load them from. Links to the web are left alone.
+function buildPage(labId: number, html: string): string {
+  const files = writtenFiles.get(labId);
+  const local = (href: string) => (/^([a-z]+:|\/\/)/i.test(href) ? undefined : files?.get(href.replace(/^\.\//, "")));
+  // A "</script>" inside inlined code would end the tag early, so it is escaped the usual way.
+  return html
+    .replace(/<link\b[^>]*?href=["']([^"']+)["'][^>]*>/gi, (tag, href: string) => {
+      const css = /stylesheet/i.test(tag) ? local(href) : undefined;
+      return css === undefined ? tag : `<style>\n${css}\n</style>`;
+    })
+    .replace(/<script\b[^>]*?src=["']([^"']+)["'][^>]*>\s*<\/script>/gi, (tag, src: string) => {
+      const js = local(src);
+      return js === undefined ? tag : `<script>\n${js.replace(/<\/script/gi, "<\\/script")}\n</script>`;
+    });
+}
+async function runSource(labId: number, source: string, apiKey?: string): Promise<RunResult> {
+  return (await api.post(`/notebooks/${labId}/run`, { source, api_key: apiKey || undefined })).data;
+}
+
+// Runs a cell, then (if it worked) its check code in the same kernel, and returns both outputs as one
+// result. Lessons in other languages use this: the student writes a file with %%writefile, and a short
+// Python check reads that file back and prints what it found.
+// An .html cell is shown by the browser itself: the page appears in a preview frame built here from the
+// cell's text. The kernel only saves the file, so check cells and later Python cells can still read it.
+export async function runWithCheck(labId: number, source: string, check?: string, apiKey?: string): Promise<RunResult> {
+  const first = await runSource(labId, source, apiKey);
+  if (first.ok) rememberFile(labId, source);
+  const htmlFile = htmlFileOf(source);
+  const appFile = streamlitFileOf(source);
+  if (!first.ok || (!check && !htmlFile && !appFile)) return first;
+
+  let outputs = first.outputs.filter((o) => !(o.type === "stream" && WRITEFILE_MESSAGE.test(o.text ?? "")));
+  let ok = true;
+  if (check) {
+    const second = await runSource(labId, check, apiKey);
+    outputs = [...outputs, ...second.outputs];
+    ok = second.ok;
+  }
+  if (htmlFile) {
+    const page = writtenFiles.get(labId)?.get(htmlFile) ?? "";
+    outputs = [...outputs, { type: "html", name: htmlFile, data: buildPage(labId, page) }];
+  }
+  if (appFile) {
+    outputs = [...outputs, { type: "html", name: appFile, data: buildStreamlitPage(labId, appFile) }];
+  }
+  return { ok, outputs };
+}
+
 function stdoutOf(result: RunResult): string {
   return result.outputs
     .filter((o) => o.type === "stream")
@@ -128,10 +279,13 @@ function GradedCell({
   onLabDone,
   onJudged,
   onSourceChange,
+  check,
 }: {
   labId: number;
   cell: NotebookCell;
   apiKey: string;
+  // The check cell right after this one (role "check"), run automatically after the student's code.
+  check?: string;
   onLabDone: () => void;
   onJudged?: () => void;
   onSourceChange: (gradedId: string, source: string) => void;
@@ -185,8 +339,7 @@ function GradedCell({
     setRunning(true);
     setErrorMessage(null);
     try {
-      const response = await api.post(`/notebooks/${labId}/run`, { source, api_key: apiKey || undefined });
-      const runResult: RunResult = response.data;
+      const runResult = await runWithCheck(labId, source, check, apiKey);
       setResult(runResult);
       return runResult;
     } catch {
@@ -356,13 +509,8 @@ export function NotebookRunner({
     if (running[cell.index]) return;
     setRunning((prev) => ({ ...prev, [cell.index]: true }));
     try {
-      const response = await api.post(`/notebooks/${labId}/run`, {
-        source: sources[cell.index],
-        api_key: apiKey || undefined,
-      });
-      const result: RunResult = response.data;
+      const result = await runWithCheck(labId, sources[cell.index], undefined, apiKey);
       setResults((prev) => ({ ...prev, [cell.index]: result }));
-
     } finally {
       setRunning((prev) => ({ ...prev, [cell.index]: false }));
     }
@@ -463,6 +611,7 @@ export function NotebookRunner({
               labId={labId}
               cell={cell}
               apiKey={apiKey}
+              check={checkFor(cells, cell)}
               onLabDone={() => setJustCompleted(true)}
               onJudged={onProgress}
               onSourceChange={(id, value) => {
@@ -482,7 +631,14 @@ export function NotebookRunner({
         const cellBody = (
           <Box borderWidth="1px" borderRadius="md" p={3} bg={tint?.light} _dark={tint ? { bg: tint.dark } : undefined}>
             <HStack justify="space-between" mb={2}>
-              <Badge colorScheme={ROLE_COLORS[cell.role] ?? "gray"}>{cell.role}</Badge>
+              <HStack spacing={2} minW={0}>
+                <Badge colorScheme={ROLE_COLORS[cell.role] ?? "gray"}>{cell.role}</Badge>
+                {cell.role === "check" && (
+                  <Text fontSize="xs" color="gray.500">
+                    Runs by itself after the cell above when you press Run or Submit there.
+                  </Text>
+                )}
+              </HStack>
               <Button
                 size="xs"
                 colorScheme="blue"

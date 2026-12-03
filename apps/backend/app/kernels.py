@@ -273,8 +273,15 @@ class KernelSession:
                     outputs.append({"type": "stream", "name": content["name"], "text": text})
             elif msg_type in ("execute_result", "display_data"):
                 data = content.get("data", {})
+                plain = data.get("text/plain", "")
                 if "image/png" in data:
                     outputs.append({"type": "image", "data": data["image/png"]})
+                elif "text/html" in data and plain.startswith("<IPython.core.display.HTML"):
+                    # Only an explicit display(HTML(...)) becomes a page preview (the web lessons render
+                    # the page a student wrote). Other objects that also carry HTML, such as pandas
+                    # tables, keep showing as text. The browser renders it in a sandboxed iframe.
+                    html = data["text/html"][:MAX_OUTPUT_CHARS]
+                    outputs.append({"type": "html", "data": html})
                 elif "text/plain" in data and chars < MAX_OUTPUT_CHARS:
                     text = data["text/plain"][: MAX_OUTPUT_CHARS - chars]
                     chars += len(text)

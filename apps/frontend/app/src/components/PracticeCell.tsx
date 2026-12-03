@@ -8,7 +8,7 @@ import { CodeEditor } from "./CodeEditor";
 import { DraftStatus } from "./DraftStatus";
 import { HintButton } from "./HintButton";
 import { emphasizeNumbers } from "./prose";
-import { CellOutput, RunResult } from "./NotebookRunner";
+import { CellOutput, RunResult, runWithCheck } from "./NotebookRunner";
 
 function actualStdout(result: RunResult): string {
   return result.outputs
@@ -44,9 +44,13 @@ export function PracticeCell({
   cellId,
   expectedOutput,
   withHint = false,
+  check,
 }: {
   labId: number;
   cellId: string;
+  // Python run right after the student's code (same kernel), for cells written in another language
+  // with %%writefile: it reads the file back and prints what it found, and that output is graded.
+  check?: string;
   // Shows the same "Get a hint" button the exercises use. Off by default so other labs are unchanged.
   withHint?: boolean;
   // Still passed by the readings, but grading uses the server's copy (course/exercises/practice_cells.json).
@@ -103,8 +107,7 @@ export function PracticeCell({
     setRunning(true);
     setErrorMessage(null);
     try {
-      const response = await api.post(`/notebooks/${labId}/run`, { source });
-      const runResult: RunResult = response.data;
+      const runResult = await runWithCheck(labId, source, check);
       setResult(runResult);
       return runResult;
     } catch {
