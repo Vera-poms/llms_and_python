@@ -35,7 +35,7 @@ export function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const userId = await login(email, password);
+      const userId = await login(email.trim().toLowerCase(), password);
       navigate(await resolveLastPage(userId), { replace: true });
     } catch (err) {
       setEmail("");
