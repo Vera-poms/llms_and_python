@@ -6,6 +6,7 @@ import {
   Input,
   InputGroup,
   InputRightElement,
+  Select,
   SimpleGrid,
   Spinner,
   Text,
@@ -13,7 +14,7 @@ import {
   useColorModeValue,
   useToast,
 } from "@chakra-ui/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { errorMessage, type UserApi, type UserSummary } from "../../api/userManagement";
 import { LoadingSpinner } from "../LoadingSpinner";
@@ -31,16 +32,51 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 // Column widths shared by the heading row and every user row so they line up.
-const COLUMNS = "2rem minmax(0, 2.6fr) 0.9fr 0.8fr 0.6fr 1.7fr";
-// [label, right-aligned?]
-const HEADINGS: [string, boolean][] = [
-  ["#", true],
-  ["Email", false],
-  ["Progress", false],
-  ["Score", true],
-  ["Hints", true],
-  ["Last activity", false],
+const COLUMNS = "2rem minmax(0, 2.2fr) 6.5rem 5.5rem 4.5rem 3.5rem minmax(0, 1.6fr) minmax(0, 2.4fr)";
+
+type SortKey = "joined" | "email" | "progress" | "score" | "hints" | "activity";
+type SortDir = "asc" | "desc";
+// [label, right-aligned?, sort key (undefined = not sortable)]
+const HEADINGS: [string, boolean, SortKey | undefined][] = [
+  ["#", true, undefined],
+  ["Email", false, "email"],
+  ["Joined", false, "joined"],
+  ["Progress", false, "progress"],
+  ["Score", true, "score"],
+  ["Hints", true, "hints"],
+  ["Last activity", false, "activity"],
+  ["Last read", false, undefined],
 ];
+// Text sorts A→Z first; everything else starts with the biggest/newest.
+const FIRST_DIR: Record<SortKey, SortDir> = {
+  joined: "desc",
+  email: "asc",
+  progress: "desc",
+  score: "desc",
+  hints: "desc",
+  activity: "desc",
+};
+
+const formatDate = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString() : "—");
+const formatLastRead = (u: UserSummary) =>
+  u.last_read_lab ? `${u.last_read_lab} · p. ${u.last_read_page ?? 1}` : "—";
+
+function sortValue(u: UserSummary, key: SortKey): string | number {
+  switch (key) {
+    case "joined":
+      return new Date(u.created_at).getTime();
+    case "email":
+      return u.email.toLowerCase();
+    case "progress":
+      return u.labs_done;
+    case "score":
+      return u.score_percent ?? 0;
+    case "hints":
+      return u.hints_used;
+    case "activity":
+      return u.last_activity ? new Date(u.last_activity).getTime() : 0;
+  }
+}
 
 // Phones get a card per user: the table's five columns don't fit, and hiding them would hide data.
 function UserCard({ user, number, onOpen }: { user: UserSummary; number: number; onOpen: () => void }) {
@@ -65,6 +101,9 @@ function UserCard({ user, number, onOpen }: { user: UserSummary; number: number;
         <Stat label="Hints" value={String(user.hints_used)} />
       </SimpleGrid>
       <Text fontSize="xs" color="gray.500" mt={2}>
+        Joined: {formatDate(user.created_at)} · Last read: {formatLastRead(user)}
+      </Text>
+      <Text fontSize="xs" color="gray.500">
         Last activity: {user.last_activity ? new Date(user.last_activity).toLocaleString() : "—"}
       </Text>
     </Box>
@@ -91,6 +130,9 @@ export function UsersPanel({
   const headColor = useColorModeValue("gray.600", "gray.300");
   const [search, setSearch] = useState("");
   const [users, setUsers] = useState<UserSummary[] | null>(null);
+  // Newest sign-ups first by default; clicking a heading (or the dropdown) re-sorts.
+  const [sortKey, setSortKey] = useState<SortKey>("joined");
+  const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [selected, setSelected] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   // Counts requests so a slow, older reply can't switch the spinner off while a newer one is still running.
@@ -117,6 +159,23 @@ export function UsersPanel({
     return () => clearTimeout(t);
   }, [load, refreshKey]);
 
+  const sorted = useMemo(() => {
+    const dir = sortDir === "asc" ? 1 : -1;
+    return [...(users ?? [])].sort((a, b) => {
+      const x = sortValue(a, sortKey);
+      const y = sortValue(b, sortKey);
+      return (x < y ? -1 : x > y ? 1 : a.id - b.id) * dir;
+    });
+  }, [users, sortKey, sortDir]);
+
+  const clickHeading = (key: SortKey) => {
+    if (key === sortKey) setSortDir(sortDir === "asc" ? "desc" : "asc");
+    else {
+      setSortKey(key);
+      setSortDir(FIRST_DIR[key]);
+    }
+  };
+
   return (
     <VStack align="stretch" spacing={4}>
       <Box
@@ -135,12 +194,33 @@ export function UsersPanel({
             </InputRightElement>
           )}
         </InputGroup>
+        <Select
+          mt={2}
+          size="sm"
+          display={{ base: "block", md: "none" }}
+          aria-label="Sort users"
+          value={`${sortKey}:${sortDir}`}
+          onChange={(e) => {
+            const [k, d] = e.target.value.split(":");
+            setSortKey(k as SortKey);
+            setSortDir(d as SortDir);
+          }}
+        >
+          <option value="joined:desc">Newest first</option>
+          <option value="joined:asc">Oldest first</option>
+          <option value="email:asc">Email A–Z</option>
+          <option value="email:desc">Email Z–A</option>
+          <option value="progress:desc">Most progress</option>
+          <option value="score:desc">Highest score</option>
+          <option value="hints:desc">Most hints</option>
+          <option value="activity:desc">Recently active</option>
+        </Select>
       </Box>
 
       {loading && (users === null || users.length === 0) && <LoadingSpinner label="Loading users…" />}
 
       <VStack align="stretch" spacing={3} display={{ base: "flex", md: "none" }}>
-        {users?.map((u, i) => (
+        {sorted.map((u, i) => (
           <UserCard key={u.id} user={u} number={i + 1} onOpen={() => setSelected(u.id)} />
         ))}
       </VStack>
@@ -169,13 +249,24 @@ export function UsersPanel({
           textTransform="uppercase"
           letterSpacing="wider"
         >
-          {HEADINGS.map(([label, numeric]) => (
-            <Text key={label} role="columnheader" textAlign={numeric ? "right" : "left"} noOfLines={1}>
+          {HEADINGS.map(([label, numeric, key]) => (
+            <Text
+              key={label}
+              role="columnheader"
+              aria-sort={key && key === sortKey ? (sortDir === "asc" ? "ascending" : "descending") : undefined}
+              textAlign={numeric ? "right" : "left"}
+              noOfLines={1}
+              cursor={key ? "pointer" : undefined}
+              userSelect="none"
+              onClick={key ? () => clickHeading(key) : undefined}
+              _hover={key ? { color: "red.400" } : undefined}
+            >
               {label}
+              {key && key === sortKey ? (sortDir === "asc" ? " ▲" : " ▼") : ""}
             </Text>
           ))}
         </Grid>
-        {users?.map((u, i) => (
+        {sorted.map((u, i) => (
           <Grid
             key={u.id}
             role="row"
@@ -203,6 +294,9 @@ export function UsersPanel({
                 </Badge>
               )}
             </HStack>
+            <Text role="cell" noOfLines={1}>
+              {formatDate(u.created_at)}
+            </Text>
             <Text role="cell">
               {u.labs_done}/{u.total_labs}
             </Text>
@@ -214,6 +308,9 @@ export function UsersPanel({
             </Text>
             <Text role="cell" noOfLines={1}>
               {u.last_activity ? new Date(u.last_activity).toLocaleString() : "—"}
+            </Text>
+            <Text role="cell" noOfLines={1} title={formatLastRead(u)}>
+              {formatLastRead(u)}
             </Text>
           </Grid>
         ))}

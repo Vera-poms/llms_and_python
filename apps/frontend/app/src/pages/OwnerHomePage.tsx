@@ -17,6 +17,9 @@ export function OwnerHomePage() {
   const [tab, setTab] = useState(0);
   // Bumped by the Refresh button; each panel re-fetches its data from the server when it changes.
   const [refreshKey, setRefreshKey] = useState(0);
+  // Desktop only: lets the owner stretch the dashboard to the full window width.
+  const [wide, setWide] = useState(() => localStorage.getItem("ownerWide") === "1");
+  useEffect(() => localStorage.setItem("ownerWide", wide ? "1" : "0"), [wide]);
 
   useEffect(() => startOwnerSessionKeepAlive(), []);
 
@@ -29,7 +32,7 @@ export function OwnerHomePage() {
     // The page fills the viewport and never scrolls itself: the header and tab bar stay put and
     // only the open tab's content scrolls (see TabPanels below).
     <Box
-      maxW="4xl"
+      maxW={wide ? "none" : "7xl"}
       mx="auto"
       h="100dvh"
       display="flex"
@@ -63,6 +66,14 @@ export function OwnerHomePage() {
         </HStack>
         <HStack spacing={2} flexShrink={0}>
           <ColorModeToggle />
+          <Button
+            size="sm"
+            variant="outline"
+            display={{ base: "none", lg: "inline-flex" }}
+            onClick={() => setWide((w) => !w)}
+          >
+            {wide ? "Shrink" : "Expand"}
+          </Button>
           <Button size="sm" variant="outline" onClick={() => setRefreshKey((k) => k + 1)}>
             Refresh
           </Button>

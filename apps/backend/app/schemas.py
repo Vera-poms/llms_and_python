@@ -89,6 +89,8 @@ class AdminUserSummary(BaseModel):
     hints_used: int
     last_activity: datetime | None = None
     score_percent: float = 0.0
+    last_read_lab: str | None = None
+    last_read_page: int | None = None  # 1-based, as shown to the reader
 
 
 class AdminLabProgress(BaseModel):

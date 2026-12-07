@@ -10,6 +10,8 @@ export interface UserSummary {
   hints_used: number;
   last_activity: string | null;
   score_percent?: number;
+  last_read_lab?: string | null;
+  last_read_page?: number | null;
 }
 
 export interface LabProgress {

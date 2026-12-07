@@ -26,6 +26,16 @@ def _summaries(db: Session, users: list[User]) -> list[AdminUserSummary]:
         .group_by(LabProgress.user_id)
         .all()
     }
+    # The most recently visited lab reading per user (ReadingProgress.updated_at bumps on every visit).
+    last_read: dict[int, tuple[str, int]] = {}
+    for rp, title in (
+        db.query(ReadingProgress, Lab.title)
+        .join(Lab, Lab.id == ReadingProgress.lab_id)
+        .filter(ReadingProgress.user_id.in_([u.id for u in users]))
+        .order_by(ReadingProgress.updated_at.asc())
+        .all()
+    ):
+        last_read[rp.user_id] = (title, rp.page)
     percents = score_percents(db, [u.id for u in users]) if users else {}
     result = []
     for u in users:
@@ -41,6 +51,8 @@ def _summaries(db: Session, users: list[User]) -> list[AdminUserSummary]:
                 hints_used=int(s.hints) if s else 0,
                 last_activity=s.last if s else None,
                 score_percent=percents.get(u.id, 0.0),
+                last_read_lab=last_read[u.id][0] if u.id in last_read else None,
+                last_read_page=last_read[u.id][1] + 1 if u.id in last_read else None,
             )
         )
     return result
@@ -89,7 +101,7 @@ def list_users(
     query = db.query(User)
     if search:
         query = query.filter(User.email.ilike(f"%{search}%"))
-    users = query.order_by(User.id).limit(limit).offset(offset).all()
+    users = query.order_by(User.created_at.desc(), User.id.desc()).limit(limit).offset(offset).all()
     return _summaries(db, users)
 
 
