@@ -1,5 +1,6 @@
 import { Range, Text } from "@codemirror/state";
 import {
+  closeHoverTooltips,
   Decoration,
   DecorationSet,
   EditorView,
@@ -201,6 +202,23 @@ export function codeHints(hints: CodeHint[]) {
 
   // The popup closes as soon as the student types or moves the cursor, so it never sits on top
   // of the code they are writing.
+  // A click hides the popup and keeps it hidden until the mouse moves to another line or word,
+  // so students can click and select freely.
+  let suppressedKey: string | null = null;
+  let lastKey: string | null = null;
+  const clicks = EditorView.domEventHandlers({
+    mousedown: (_event, view) => {
+      suppressedKey = lastKey;
+      view.dispatch({ effects: closeHoverTooltips });
+      return false;
+    },
+    mouseleave: () => {
+      suppressedKey = null;
+      lastKey = null;
+      return false;
+    },
+  });
+
   const tooltip = hoverTooltip((view, pos) => {
     const plugin = view.plugin(marks);
     if (!plugin) return null;
@@ -210,10 +228,16 @@ export function codeHints(hints: CodeHint[]) {
       .filter((b) => pos >= b.from && pos <= b.to)
       .sort((a, b) => a.to - a.from - (b.to - b.from))[0];
     const hit = token ?? block;
-    if (!hit) return null;
+    const line = view.state.doc.lineAt(pos);
+    // The popup stays open only while the mouse is on this word (plain hint) or this line (block
+    // hint), so moving down a function swaps to the loop or block under the mouse.
+    const key = token ? `t${token.from}` : `l${line.number}`;
+    lastKey = hit ? key : null;
+    if (!hit || key === suppressedKey) return null;
+    suppressedKey = null;
     return {
-      pos: hit.from,
-      end: hit.to,
+      pos: token ? token.from : line.from,
+      end: token ? token.to : line.to,
       above: true,
       create: () => {
         const dom = document.createElement("div");
@@ -259,6 +283,8 @@ export function codeHints(hints: CodeHint[]) {
     ".cm-tooltip.cm-codeHintWrap": {
       borderRadius: "10px",
       overflow: "hidden",
+      // Never block clicks on the code underneath the popup.
+      pointerEvents: "none",
       boxShadow: "0 6px 16px rgba(0, 0, 0, 0.18)",
     },
     "&light .cm-tooltip.cm-codeHintWrap": { border: "1px solid #e2e8f0", backgroundColor: "#ffffff" },
@@ -306,5 +332,5 @@ export function codeHints(hints: CodeHint[]) {
     "&dark .cm-codeHint": { textDecorationColor: "#63b3ed" },
   });
 
-  return [marks, tooltip, theme];
+  return [marks, clicks, tooltip, theme];
 }

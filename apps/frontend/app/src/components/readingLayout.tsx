@@ -281,6 +281,12 @@ export function FlatReadingPager({ children }: { children: ReactNode }) {
       section = child;
       sectionTitle = textOf(child.props.children);
       open(sectionTitle, [child]);
+    } else if (isHeading(child, "h4") && section && pages[pages.length - 1]?.nodes.length === 1 && pages[pages.length - 1].nodes[0] === section) {
+      // The section title has nothing under it but this sub-heading: no page of its own. The title and the
+      // first part share one page, so the reader never lands on a page that only shows a topic name.
+      const last = pages[pages.length - 1];
+      last.title = `${sectionTitle}: ${textOf(child.props.children)}`;
+      last.nodes.push(child);
     } else if (isHeading(child, "h4") && section) {
       const again = cloneElement(section, { as: "p", key: `${section.key}-again` } as object);
       open(`${sectionTitle}: ${textOf(child.props.children)}`, [again, child]);
