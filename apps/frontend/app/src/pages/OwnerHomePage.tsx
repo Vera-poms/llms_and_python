@@ -4,13 +4,14 @@ import { useNavigate } from "react-router-dom";
 
 import { ownerUserApi } from "../api/ownerEndpoints";
 import { setOwnerToken, startOwnerSessionKeepAlive } from "../api/ownerClient";
+import { ActivityPanel } from "../components/owner/ActivityPanel";
 import { AdminsPanel } from "../components/owner/AdminsPanel";
 import { ReviewsPanel } from "../components/owner/ReviewsPanel";
 import { ColorModeToggle } from "../components/ColorModeToggle";
 import { MobileNav, NavList, StickyHeader } from "../components/MobileNav";
 import { UsersPanel } from "../components/users/UsersPanel";
 
-const TABS = ["Users", "Admins & invites", "Reviews"];
+const TABS = ["Users", "Activity", "Admins & invites", "Reviews"];
 
 export function OwnerHomePage() {
   const navigate = useNavigate();
@@ -93,6 +94,9 @@ export function OwnerHomePage() {
         <TabPanels flex={1} minH={0} overflowY="auto" px={1} mx={-1}>
           <TabPanel px={0} pt={0} pb={16}>
             <UsersPanel api={ownerUserApi} stickySearch refreshKey={refreshKey} />
+          </TabPanel>
+          <TabPanel px={0} pt={0} pb={16}>
+            <ActivityPanel refreshKey={refreshKey} />
           </TabPanel>
           <TabPanel px={0} pt={0} pb={16}>
             <AdminsPanel refreshKey={refreshKey} />

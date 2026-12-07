@@ -12,3 +12,4 @@ ipykernel
 numpy
 matplotlib
 requests
+openpyxl

@@ -1,18 +1,35 @@
 import hmac
 import logging
 import secrets
-from datetime import datetime, timedelta, timezone
+from bisect import bisect_right
+from datetime import date, datetime, timedelta, timezone
+from io import BytesIO
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from openpyxl import Workbook
+from openpyxl.styles import Font
 from sqlalchemy.orm import Session
 
 from core.config import ADMIN_INVITE_EXPIRE_HOURS, OWNER_EMAIL, OWNER_PASSWORD
 from core.mail import send_admin_invite_email
 from core.ratelimit import FailureLimiter
 from core.security import create_owner_token, hash_invite_code
-from db.models import AdminInvite, Lab, Review, User
+from db.models import (
+    AdminInvite,
+    CellCode,
+    CellResult,
+    Lab,
+    LabProgress,
+    ReadingBookmark,
+    ReadingHighlight,
+    ReadingProgress,
+    Review,
+    User,
+)
 from deps import get_db, require_owner
 from schemas import (
+    ActivityDay,
+    ActivityOut,
     AdminAccountOut,
     InviteCreate,
     InviteCreated,
@@ -166,3 +183,127 @@ def list_reviews(lab_id: int | None = None, db: Session = Depends(get_db)) -> li
         )
         for r, title, email in query.order_by(Review.updated_at.desc()).all()
     ]
+
+
+# Every table that records a student doing something, with the column holding when they last did it.
+_ACTIVITY_SOURCES = (
+    (CellResult, CellResult.last_attempt_at),
+    (CellCode, CellCode.updated_at),
+    (LabProgress, LabProgress.updated_at),
+    (ReadingProgress, ReadingProgress.updated_at),
+    (ReadingBookmark, ReadingBookmark.updated_at),
+    (ReadingHighlight, ReadingHighlight.updated_at),
+    (Review, Review.updated_at),
+)
+
+
+def _bucket_start(d: date, bucket: str) -> date:
+    if bucket == "week":
+        return d - timedelta(days=d.weekday())
+    if bucket == "month":
+        return d.replace(day=1)
+    return d
+
+
+def _bucket_end(start: date, bucket: str) -> date:
+    if bucket == "week":
+        return start + timedelta(days=6)
+    if bucket == "month":
+        return (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+    return start
+
+
+@router.get("/activity", response_model=ActivityOut, dependencies=[Depends(require_owner)])
+def activity(days: int = 30, db: Session = Depends(get_db)) -> ActivityOut:
+    return _activity(days, db)
+
+
+@router.get("/activity/export", dependencies=[Depends(require_owner)])
+def export_activity(days: int = 30, db: Session = Depends(get_db)) -> Response:
+    """The same numbers as the Activity charts, as an Excel file."""
+    data = _activity(days, db)
+    unit = data.bucket.capitalize()
+
+    wb = Workbook()
+    summary = wb.active
+    summary.title = "Summary"
+    summary.append(["Metric", "Value"])
+    summary.append(["Range (days)", max(1, min(days, 1830))])
+    summary.append(["Each row covers one", data.bucket])
+    summary.append(["Total users", data.total_users])
+    summary.append(["Active users in range", data.active_users])
+    summary.append(["Interactions in range", data.interactions])
+    summary.append(["Generated (UTC)", datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M")])
+
+    sheet = wb.create_sheet("Activity")
+    sheet.append([f"{unit} starting", "Total users", "New users", "Active users", "Interactions"])
+    for d in data.days:
+        sheet.append([date.fromisoformat(d.date), d.total_users, d.new_users, d.active_users, d.interactions])
+
+    for ws in (summary, sheet):
+        for cell in ws[1]:
+            cell.font = Font(bold=True)
+        for column in ws.columns:
+            ws.column_dimensions[column[0].column_letter].width = max(len(str(c.value or "")) for c in column) + 4
+    for (cell,) in sheet.iter_rows(min_row=2, max_col=1):
+        cell.number_format = "yyyy-mm-dd"
+    sheet.freeze_panes = "A2"
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    filename = f"activity-{datetime.now(timezone.utc).date().isoformat()}.xlsx"
+    return Response(
+        buffer.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _activity(days: int, db: Session) -> ActivityOut:
+    """Users and how much they used the platform over the last `days` days (up to 5 years). Long
+    ranges are grouped by week or month so the chart stays readable. Each source row keeps only its
+    latest timestamp, so a row edited again later counts on its latest day only: older periods can undercount."""
+    days = max(1, min(days, 1830))
+    bucket = "day" if days <= 90 else "week" if days <= 400 else "month"
+    today = datetime.now(timezone.utc).date()
+    first = today - timedelta(days=days - 1)
+    start = datetime(first.year, first.month, first.day, tzinfo=timezone.utc)
+
+    active: dict[date, set[int]] = {}
+    interactions: dict[date, int] = {}
+    for model, column in _ACTIVITY_SOURCES:
+        for user_id, when in db.query(model.user_id, column).filter(column >= start).all():
+            key = _bucket_start(_aware(when).astimezone(timezone.utc).date(), bucket)
+            active.setdefault(key, set()).add(user_id)
+            interactions[key] = interactions.get(key, 0) + 1
+
+    created = sorted(_aware(c).astimezone(timezone.utc).date() for (c,) in db.query(User.created_at).all())
+    new_by_bucket: dict[date, int] = {}
+    for d in created:
+        if d >= first:
+            key = _bucket_start(d, bucket)
+            new_by_bucket[key] = new_by_bucket.get(key, 0) + 1
+
+    starts: list[date] = []
+    d = _bucket_start(first, bucket)
+    while d <= today:
+        starts.append(d)
+        d = _bucket_end(d, bucket) + timedelta(days=1)
+
+    series = [
+        ActivityDay(
+            date=s.isoformat(),
+            total_users=bisect_right(created, min(_bucket_end(s, bucket), today)),
+            new_users=new_by_bucket.get(s, 0),
+            active_users=len(active.get(s, ())),
+            interactions=interactions.get(s, 0),
+        )
+        for s in starts
+    ]
+    return ActivityOut(
+        bucket=bucket,
+        days=series,
+        total_users=len(created),
+        active_users=len(set().union(*active.values())) if active else 0,
+        interactions=sum(interactions.values()),
+    )

@@ -405,3 +405,19 @@ class ReviewOut(BaseModel):
     user_email: str
     created_at: datetime
     updated_at: datetime
+
+
+class ActivityDay(BaseModel):
+    date: str  # YYYY-MM-DD (UTC): the day, or the first day of its week or month
+    total_users: int  # accounts that existed by the end of this day
+    new_users: int
+    active_users: int  # distinct users who did anything this day
+    interactions: int  # runs, saved code, progress, highlights, bookmarks and reviews this day
+
+
+class ActivityOut(BaseModel):
+    bucket: Literal["day", "week", "month"]  # what each entry in `days` covers
+    days: list[ActivityDay]
+    total_users: int
+    active_users: int  # distinct users active across the whole range
+    interactions: int
