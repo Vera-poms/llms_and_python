@@ -170,9 +170,9 @@ export function LabDetailPage() {
   );
 
   return (
-    <Flex maxW="6xl" mx="auto" mt={{ base: 6, md: 12 }} px={{ base: 3, md: 4 }} mb={16} gap={8}>
+    <Flex maxW={{ base: "6xl", xl: "8xl" }} mx="auto" mt={{ base: 6, md: 12 }} px={{ base: 3, md: 4 }} mb={16} gap={8}>
       <LabSidebar outline={outline} onReview={openReview} bookmark={bookmark} />
-      <Box flex="1" minW={0} maxW="5xl">
+      <Box flex="1" minW={0} maxW={{ base: "5xl", xl: "7xl" }}>
       <StickyHeader hideFrom="lg" alwaysFixed>
         <HStack minW={0} spacing={3}>
           <MobileNav title="Lab sections" hideFrom="lg">

@@ -137,17 +137,47 @@ export function LabPager({ children, storageKey, labId }: { children: ReactNode;
   }, [page]);
 
   const nav = (
-    <HStack justify="space-between" spacing={3}>
-      <Button size="sm" variant="outline" onClick={() => go(page - 1)} isDisabled={page === 0}>
+    // Phones: Previous and Next share one row (each half the width) and the page title sits under them, wrapping
+    // instead of being cut off. From the "sm" width up: Previous | title | Next on a single row.
+    <Box
+      display="grid"
+      gap={2}
+      w="100%"
+      minW={0}
+      alignItems="center"
+      gridTemplateColumns={{ base: "1fr 1fr", sm: "auto minmax(0, 1fr) auto" }}
+      gridTemplateAreas={{ base: `"prev next" "title title"`, sm: `"prev title next"` }}
+    >
+      <Button
+        gridArea="prev"
+        size="sm"
+        variant="outline"
+        onClick={() => go(page - 1)}
+        isDisabled={page === 0}
+        w={{ base: "100%", sm: "auto" }}
+      >
         &larr; Previous
       </Button>
-      <Text fontSize="sm" color="gray.500" textAlign="center" noOfLines={1}>
+      <Text
+        gridArea="title"
+        fontSize="sm"
+        color="gray.500"
+        textAlign="center"
+        minW={0}
+        noOfLines={{ base: 2, sm: 1 }}
+      >
         Page {page + 1} of {titles.length}: {titles[page] ?? ""}
       </Text>
-      <Button size="sm" onClick={() => go(page + 1)} isDisabled={page >= last}>
+      <Button
+        gridArea="next"
+        size="sm"
+        onClick={() => go(page + 1)}
+        isDisabled={page >= last}
+        w={{ base: "100%", sm: "auto" }}
+      >
         Next &rarr;
       </Button>
-    </HStack>
+    </Box>
   );
 
   return (
@@ -155,7 +185,7 @@ export function LabPager({ children, storageKey, labId }: { children: ReactNode;
       <VStack align="stretch" spacing={6} ref={topRef} sx={{ scrollMarginTop: "80px" }}>
         <VStack align="stretch" spacing={2}>
           {nav}
-          <HStack spacing={1} justify="center" flexWrap="wrap" role="tablist" aria-label="Lab pages">
+          <HStack spacing={0} justify="center" flexWrap="wrap" role="tablist" aria-label="Lab pages">
             {titles.map((title, i) => (
               <Box
                 key={i}
@@ -165,13 +195,24 @@ export function LabPager({ children, storageKey, labId }: { children: ReactNode;
                 aria-label={`Page ${i + 1}: ${title}`}
                 title={title}
                 onClick={() => go(i)}
-                h={2}
-                w={i === page ? 8 : 2}
-                borderRadius="full"
-                bg={i === page ? "gray.600" : "gray.300"}
-                _dark={{ bg: i === page ? "gray.200" : "gray.600" }}
-                transition="width 0.2s"
-              />
+                // The button is the touch target (at least 28px tall, 24px wide on phones); the dot is drawn inside.
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+                h={{ base: 7, md: 4 }}
+                minW={{ base: 6, md: 3 }}
+                px={{ base: 1, md: 0.5 }}
+                bg="transparent"
+              >
+                <Box
+                  h={{ base: 3, md: 2 }}
+                  w={i === page ? { base: 8, md: 8 } : { base: 3, md: 2 }}
+                  borderRadius="full"
+                  bg={i === page ? "gray.600" : "gray.300"}
+                  _dark={{ bg: i === page ? "gray.200" : "gray.600" }}
+                  transition="width 0.2s"
+                />
+              </Box>
             ))}
           </HStack>
         </VStack>

@@ -57,11 +57,11 @@ export interface RunResult {
 }
 
 const ROLE_COLORS: Record<string, string> = {
-  exercise: "orange",
-  solution: "purple",
-  project: "green",
+  exercise: "red",
+  solution: "blackAlpha",
+  project: "red",
   setup: "gray",
-  check: "teal",
+  check: "gray",
 };
 
 // The check cell for a graded cell: the next code cell after it (skipping the hidden solution
@@ -72,10 +72,10 @@ function checkFor(cells: NotebookCell[], graded: NotebookCell): string | undefin
   return next && next.cell_type === "code" && next.role === "check" ? next.source : undefined;
 }
 
-// Card background per role, matching the role badge color.
+// Card background per role. Kept neutral to stay within the site's red / black / white theme.
 export const CARD_TINT: Record<string, { light: string; dark: string }> = {
-  exercise: { light: "orange.50", dark: "orange.900" },
-  project: { light: "green.50", dark: "green.900" },
+  exercise: { light: "gray.50", dark: "gray.900" },
+  project: { light: "gray.50", dark: "gray.900" },
 };
 
 // A web page shown in a small browser window: an address bar naming the file, then the page itself.
