@@ -29,7 +29,7 @@ export interface ReadingMode {
   stop: () => void;
   pause: () => void;
   resume: () => void;
-  restart: () => void;
+  restart: (part?: HTMLElement | null) => void;
   follow: () => void;
   setSpeed: (wpm: number) => void;
 }
@@ -234,19 +234,22 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     if (timerRef.current === undefined) timerRef.current = window.setTimeout(tick, 0);
   }, [tick]);
 
-  // Starts the page that is showing again from its first word.
-  const restart = useCallback(() => {
+  // Starts the page that is showing again from its first word. Given a part (while the whole page is being
+  // read), only that part is read again: it is hidden and the reveal carries on from its first word.
+  const restart = useCallback((part?: HTMLElement | null) => {
     const items = itemsRef.current;
-    items.forEach((item) => item.removeAttribute("data-seen"));
-    indexRef.current = 0;
-    setCurrent(null);
+    const first = part && !scopeRef.current ? items.findIndex((item) => part.contains(item)) : -1;
+    const from = first < 0 ? 0 : first;
+    items.forEach((item, i) => (i < from ? item.setAttribute("data-seen", "") : item.removeAttribute("data-seen")));
+    indexRef.current = from;
+    setCurrent(items[from - 1] ?? null);
     pausedRef.current = false;
     followingRef.current = true;
     setPaused(false);
     setFollowing(true);
-    setProgress(0);
+    setProgress(items.length ? Math.round((from / items.length) * 100) : 0);
     clearTimer();
-    items[0]?.scrollIntoView({ block: "center" });
+    items[from]?.scrollIntoView({ block: "center" });
     timerRef.current = window.setTimeout(tick, 300);
   }, [tick]);
 

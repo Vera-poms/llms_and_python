@@ -76,7 +76,7 @@ export function ReadingPlayButton() {
   const tip = playing ? "Pause reading" : done ? "Read this part again" : "Read this part in reading mode";
   const onClick = () => {
     if (!mine) mode.start(part());
-    else if (done) mode.restart();
+    else if (done) mode.restart(own);
     else if (mode.paused) mode.resume();
     else mode.pause();
   };
@@ -103,7 +103,7 @@ export function ReadingPlayButton() {
             variant="outline"
             borderRadius="full"
             icon={<RestartIcon />}
-            onClick={mode.restart}
+            onClick={() => mode.restart(own)}
             aria-label={mode.scope ? "Restart this part" : "Restart this page"}
           />
         </Tooltip>
@@ -283,7 +283,7 @@ export function ReadingModeBar({ mode }: { mode: ReadingMode }) {
           <Button size="sm" onClick={mode.paused ? mode.resume : mode.pause} isDisabled={done}>
             {mode.paused ? "Play" : "Pause"}
           </Button>
-          <Button size="sm" variant="outline" onClick={mode.restart}>
+          <Button size="sm" variant="outline" onClick={() => mode.restart()}>
             Restart
           </Button>
           {!mode.following && !done && (
