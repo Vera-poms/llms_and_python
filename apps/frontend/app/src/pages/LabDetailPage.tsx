@@ -1,20 +1,20 @@
-import { Alert, AlertIcon, Box, Button, Flex, HStack, Stack, Text, VStack } from "@chakra-ui/react";
-import { ArrowLeft, Check, Flame, Zap } from "lucide-react";
+import { Alert, AlertIcon, Box, Button, Text, VStack } from "@chakra-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
-import { LabNav, LabSidebar, useLabOutline } from "../components/LabSidebar";
-import { ColorModeToggle } from "../components/ColorModeToggle";
-import { MobileNav, StickyHeader } from "../components/MobileNav";
+import { useLabOutline } from "../components/LabSidebar";
+import { LabActionBar } from "../components/LabActionBar";
+import { LabRail } from "../components/LabRail";
+import { LabTopBar } from "../components/LabTopBar";
 import { NotebookRunner } from "../components/NotebookRunner";
 import { ReviewModal, type ReviewTarget } from "../components/ReviewModal";
 import { BookmarkToolbar } from "../components/BookmarkToolbar";
 import { useStats } from "../lib/stats";
 import { useBookmark } from "../hooks/useBookmark";
 import { useTextSelection } from "../hooks/useTextSelection";
-import { LABS, labWeek } from "../data/labs";
+import { LABS, labNumber, labWeek } from "../data/labs";
 import { LabPager } from "../components/labPager";
 import { ReadingModeContext } from "../components/prose";
 import { ReadingControlsContext, ReadingModeBar, ReadingModeButton } from "../components/ReadingModeBar";
@@ -167,116 +167,79 @@ export function LabDetailPage() {
             </Box>
           </ReadingControlsContext.Provider>
 
-          <Box ref={notebookRef} borderTopWidth={paged ? undefined : "1px"} pt={paged ? 0 : 4} sx={revealStyles}>
-            <NotebookRunner labId={id} needsApiKey={lab.needsApiKey} onProgress={refresh} />
-          </Box>
+          <ReadingControlsContext.Provider value={readingMode}>
+            <Box ref={notebookRef} borderTopWidth={paged ? undefined : "1px"} pt={paged ? 0 : 4} sx={revealStyles}>
+              <NotebookRunner labId={id} needsApiKey={lab.needsApiKey} onProgress={refresh} />
+            </Box>
+          </ReadingControlsContext.Provider>
         </ReadingModeContext.Provider>
     </>
   );
 
-  return (
-    <Flex maxW={{ base: "6xl", xl: "8xl" }} mx="auto" mt={{ base: 6, md: 12 }} px={{ base: 3, md: 4 }} mb={16} gap={8}>
-      <LabSidebar outline={outline} onReview={openReview} bookmark={bookmark} />
-      <Box flex="1" minW={0} maxW={{ base: "5xl", xl: "7xl" }}>
-      <StickyHeader hideFrom="lg" alwaysFixed>
-        <HStack minW={0} spacing={3}>
-          <MobileNav title="Lab sections" hideFrom="lg">
-            {(close) => <LabNav outline={outline} onNavigate={close} onReview={openReview} bookmark={bookmark} />}
-          </MobileNav>
-          <Button
-            as={RouterLink}
-            to={labWeek(lab) === 1 ? "/labs" : `/labs?week=${labWeek(lab)}`}
-            size="sm"
-            variant="outline"
-            leftIcon={<ArrowLeft size={16} aria-hidden />}
-          >
-            All labs
-          </Button>
-        </HStack>
-        <HStack spacing={3}>
-          {stats && (
-            <HStack spacing={1} fontWeight="900" color={stats.practiced_today ? "red.500" : "muted-text"} title="Day streak">
-              <Flame size={18} aria-hidden />
-              <Text>{stats.streak}</Text>
-            </HStack>
-          )}
-          {stats && (
-            <HStack spacing={1} fontWeight="900" title="Course points (XP)">
-              <Zap size={18} aria-hidden />
-              <Text>{stats.xp}</Text>
-            </HStack>
-          )}
-          <ColorModeToggle />
-        </HStack>
-      </StickyHeader>
+  const week = labWeek(lab);
+  const backTo = week === 1 ? "/labs" : `/labs?week=${week}`;
 
-      <VStack
-        align="stretch"
-        spacing={10}
-        sx={{
-          // The bookmarked heading (set by useBookmark) is highlighted; graded cells get an outline instead
-          // so their own tint stays readable.
-          "[data-bookmarked]:not([data-nav])": {
-            bg: "yellow.100",
-            borderRadius: "md",
-            boxShadow: "-4px 0 0 0 var(--chakra-colors-yellow-400)",
-            pl: 2,
-            _dark: { bg: "yellow.900" },
-          },
-          "[data-nav][data-bookmarked]": { outline: "3px solid", outlineColor: "yellow.400" },
-        }}
+  const body = (
+    <Box minH="100vh" pb="110px">
+      <LabTopBar backTo={backTo} stats={stats} outline={outline} bookmark={bookmark} onReview={openReview} readingMode={readingMode} />
+      <Box
+        display="grid"
+        gridTemplateColumns={{ base: "minmax(0, 1fr)", md: "230px minmax(0, 1fr)" }}
+        columnGap={8}
+        maxW={{ base: "1152px", xl: "1360px" }}
+        mx="auto"
+        px={{ base: 3, md: 6 }}
+        py={7}
       >
-        {bookmark.found && !resumeDismissed && (
-          <Alert status="info" borderRadius="md" flexWrap="wrap" gap={2}>
-            <AlertIcon />
-            <Text flex="1" minW={0}>
-              {bookmark.kind === "text" ? "You bookmarked the words" : "You left off at"} &ldquo;{bookmark.label}&rdquo;.
+        <LabRail weekLabel={`Week ${week} · Lab ${labNumber(lab)}`} title={lab.title} outline={outline} bookmark={bookmark} onReview={openReview} />
+        <VStack
+          align="stretch"
+          spacing={6}
+          minW={0}
+          sx={{
+            // The bookmarked heading (set by useBookmark) is highlighted; graded cells get an outline instead
+            // so their own tint stays readable.
+            "[data-bookmarked]:not([data-nav])": {
+              bg: "yellow.100",
+              borderRadius: "md",
+              boxShadow: "-4px 0 0 0 var(--chakra-colors-yellow-400)",
+              pl: 2,
+              _dark: { bg: "yellow.900" },
+            },
+            "[data-nav][data-bookmarked]": { outline: "3px solid", outlineColor: "yellow.400" },
+          }}
+        >
+          {bookmark.found && !resumeDismissed && (
+            <Alert status="info" borderRadius="md" flexWrap="wrap" gap={2}>
+              <AlertIcon />
+              <Text flex="1" minW={0}>
+                {bookmark.kind === "text" ? "You bookmarked the words" : "You left off at"} &ldquo;{bookmark.label}&rdquo;.
+              </Text>
+              <Button size="sm" onClick={bookmark.goTo}>
+                Continue reading
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setResumeDismissed(true)}>
+                Dismiss
+              </Button>
+              <Button size="sm" variant="ghost" colorScheme="red" onClick={bookmark.clear}>
+                Remove bookmark
+              </Button>
+            </Alert>
+          )}
+          {lessonAndNotebook}
+          {score && (
+            <Text fontSize="sm" color="muted-text" textAlign="right">
+              {score.earned}/{score.possible} XP ({score.percent}%)
             </Text>
-            <Button size="sm" onClick={bookmark.goTo}>
-              Continue reading
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setResumeDismissed(true)}>
-              Dismiss
-            </Button>
-            <Button size="sm" variant="ghost" colorScheme="red" onClick={bookmark.clear}>
-              Remove bookmark
-            </Button>
-          </Alert>
-        )}
-        {paged ? (
-          <LabPager storageKey={userId ? `lab-page:${userId}:${id}` : undefined} labId={userId ? id : undefined}>{lessonAndNotebook}</LabPager>
-        ) : (
-          lessonAndNotebook
-        )}
-
-        <Box borderTopWidth="1px" pt={4}>
-          <Stack direction={{ base: "column", sm: "row" }} justify="space-between" spacing={2}>
-            {done && jumped ? (
-              <Text fontSize="sm" fontWeight="800" alignSelf="start">
-                Skipped with the jump test. This lab is marked done, but you have not practised it yet.
-              </Text>
-            ) : done ? (
-              <HStack alignSelf="start" bg="red.500" color="white" px={4} py={2} borderRadius="14px" fontWeight="900" sx={{ boxShadow: "0 4px 0 var(--chakra-colors-red-700)" }}>
-                <Check size={18} aria-hidden />
-                <Text>Lab complete</Text>
-              </HStack>
-            ) : (
-              <Text fontSize="sm" color="gray.500">
-                Pass every exercise and the project to complete this lab.
-              </Text>
-            )}
-            {score && (
-              <Text fontSize="sm" color="gray.500">
-                {score.earned}/{score.possible} XP ({score.percent}%)
-              </Text>
-            )}
-          </Stack>
-        </Box>
-      </VStack>
+          )}
+        </VStack>
       </Box>
+      <LabActionBar done={done} jumped={jumped} onFinish={() => navigate(backTo)} />
       <ReadingModeBar mode={readingMode} />
       <BookmarkToolbar bookmark={bookmark} selectionInfo={selectionInfo} />
       <ReviewModal target={reviewing} onClose={() => setReviewing(null)} />
-    </Flex>
+    </Box>
   );
+
+  return paged ? <LabPager storageKey={userId ? `lab-page:${userId}:${id}` : undefined} labId={userId ? id : undefined}>{body}</LabPager> : body;
 }

@@ -82,13 +82,13 @@ export function LabListPage() {
 
   return (
     <AppShell topbar={<TopStats stats={stats} />} rail={<StatRail stats={stats} />}>
+      <Box position="sticky" top="56px" zIndex="docked" bg="chakra-body-bg" pt={1} pb={5} mb={1}>
       <Flex
         bg="red.500"
         color="white"
         borderRadius="18px"
         px={5}
         py={4}
-        mb={6}
         justify="space-between"
         align="center"
         gap={3}
@@ -130,9 +130,10 @@ export function LabListPage() {
           ))}
         </HStack>
       </Flex>
+      </Box>
 
       {weekLabs.length > 0 && (
-        <VStack spacing={5} pb={16} pt={6} aria-label="Lesson path">
+        <VStack spacing={5} pb={16} pt={14} aria-label="Lesson path">
           {weekLabs.map((lab, i) => {
             const done = doneIds.has(lab.id);
             const pct = score?.labs.find((l) => l.lab_id === lab.id)?.percent ?? 0;

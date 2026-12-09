@@ -191,6 +191,46 @@ function buildHintDom(title: string | undefined, text: string, onClose?: () => v
   return dom;
 }
 
+// While the student is typing in the editor, a hint must not sit on the line they are writing. It is moved to just
+// below the cursor's line (and shrunk to fit the space left on screen) instead of staying where the mouse found it.
+// The cursor's position is measured in the editor's own measure step (layout cannot be read while a tooltip is being
+// placed), kept here, and applied whenever a hint is placed or the cursor moves.
+const cursorTracker = ViewPlugin.fromClass(
+  class {
+    bottom: number | null = null;
+    constructor(readonly view: EditorView) {}
+    update(update: ViewUpdate) {
+      if (!(update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged || update.viewportChanged)) return;
+      this.view.requestMeasure({
+        read: (view) => (view.hasFocus ? (view.coordsAtPos(view.state.selection.main.head)?.bottom ?? null) : null),
+        write: (bottom) => {
+          this.bottom = bottom;
+          this.view.dom.querySelectorAll<HTMLElement>(".cm-codeHintWrap").forEach((wrap) => {
+            const dom = wrap.querySelector<HTMLElement>(".cm-codeHintTooltip");
+            if (dom) applyBelowCursor(bottom, wrap, dom);
+          });
+        },
+      });
+    }
+  },
+);
+
+function applyBelowCursor(bottom: number | null, wrap: HTMLElement, dom: HTMLElement): void {
+  if (bottom === null) return;
+  const top = bottom + 6;
+  const room = window.innerHeight - top - 12;
+  // Too little room under the cursor: leave the hint where the editor put it rather than squash it.
+  if (room < 120) return;
+  wrap.style.top = `${top}px`;
+  dom.style.maxHeight = `${Math.min(room, window.innerHeight * 0.4)}px`;
+}
+
+function placeBelowCursor(view: EditorView, dom: HTMLElement): void {
+  const wrap = dom.parentElement;
+  if (!wrap) return;
+  applyBelowCursor(view.plugin(cursorTracker)?.bottom ?? null, wrap, dom);
+}
+
 const pinHint = StateEffect.define<PinnedHint | null>();
 
 // A hint the student tapped on a touch screen. It stays until they close it or tap another hint,
@@ -214,7 +254,11 @@ const pinnedField = StateField.define<PinnedHint | null>({
         above: true,
         create: (view) => {
           const dom = buildHintDom(pinned.title, pinned.text, () => view.dispatch({ effects: pinHint.of(null) }));
-          return { dom, mount: () => dom.parentElement?.classList.add("cm-codeHintWrap", "cm-codeHintPinned") };
+          return {
+            dom,
+            mount: () => dom.parentElement?.classList.add("cm-codeHintWrap", "cm-codeHintPinned"),
+            positioned: () => placeBelowCursor(view, dom),
+          };
         },
       };
     }),
@@ -347,7 +391,7 @@ export function codeHints(hints: CodeHint[]) {
       pos: token ? token.from : line.from,
       end: token ? token.to : line.to,
       above: true,
-      create: () => {
+      create: (tooltipView) => {
         const dom = buildHintDom(!token && block ? `This ${block.label}` : undefined, hit.text);
         // The box only has its final size once the popup is placed, so check again then.
         const markScrollable = () => {
@@ -361,7 +405,10 @@ export function codeHints(hints: CodeHint[]) {
             dom.parentElement?.classList.add("cm-codeHintWrap");
             markScrollable();
           },
-          positioned: markScrollable,
+          positioned: () => {
+            markScrollable();
+            placeBelowCursor(tooltipView, dom);
+          },
         };
       },
     };
@@ -463,5 +510,5 @@ export function codeHints(hints: CodeHint[]) {
     "&dark .cm-codeHint": { textDecorationColor: "#63b3ed" },
   });
 
-  return [marks, pinnedField, clicks, taps, tooltip, theme];
+  return [marks, pinnedField, cursorTracker, clicks, taps, tooltip, theme];
 }

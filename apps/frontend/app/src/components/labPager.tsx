@@ -1,4 +1,3 @@
-import { Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
 import {
   createContext,
   type ReactNode,
@@ -24,11 +23,20 @@ type Source = "reading" | "notebook";
 
 interface LabPagerValue {
   page: number;
+  titles: string[];
+  // The furthest page the reader has been on (kept for the segmented progress bar and the chapter ticks).
+  reached: number;
+  go: (n: number) => void;
   register: (source: Source, titles: string[]) => void;
   offsetOf: (source: Source) => number;
 }
 
 const LabPagerContext = createContext<LabPagerValue | null>(null);
+
+// The pager's state for the top bar, the rail and the bottom bar. Null outside a LabPager.
+export function usePager(): LabPagerValue | null {
+  return useContext(LabPagerContext);
+}
 
 function loadPage(storageKey: string | undefined): number {
   if (!storageKey) return 0;
@@ -65,7 +73,6 @@ export function LabPager({ children, storageKey, labId }: { children: ReactNode;
   // The page asked for. The notebook's pages register after it loads, so a saved notebook page can be past
   // the end for a moment; `page` below is what is shown, and `wanted` is kept until the pages arrive.
   const [wanted, setWanted] = useState(() => loadPage(storageKey));
-  const topRef = useRef<HTMLDivElement>(null);
   const scrollOnChange = useRef(false);
   // True once the reader turns a page, so a slow server reply doesn't pull them back.
   const turned = useRef(false);
@@ -73,12 +80,15 @@ export function LabPager({ children, storageKey, labId }: { children: ReactNode;
   const titles = useMemo(() => [...titlesBySource.reading, ...titlesBySource.notebook], [titlesBySource]);
   const last = Math.max(titles.length - 1, 0);
   const page = Math.min(wanted, last);
+  const [reached, setReached] = useState(0);
+  useEffect(() => setReached((r) => Math.max(r, page)), [page]);
 
   // Another lab reuses this component without remounting, so reload that lab's saved page: this browser's copy
   // straight away, then the server's. Opening the lab is saved too, so login can return to the last lab read.
   useEffect(() => {
     const local = loadPage(storageKey);
     setWanted(local);
+    setReached(0);
     turned.current = false;
     if (labId === undefined) return;
     let cancelled = false;
@@ -133,93 +143,11 @@ export function LabPager({ children, storageKey, labId }: { children: ReactNode;
     // Scroll only when the user turned the page, not when a saved page is restored on load.
     if (!scrollOnChange.current) return;
     scrollOnChange.current = false;
-    topRef.current?.scrollIntoView({ block: "start" });
+    window.scrollTo({ top: 0 });
   }, [page]);
 
-  const nav = (
-    // Phones: Previous and Next share one row (each half the width) and the page title sits under them, wrapping
-    // instead of being cut off. From the "sm" width up: Previous | title | Next on a single row.
-    <Box
-      display="grid"
-      gap={2}
-      w="100%"
-      minW={0}
-      alignItems="center"
-      gridTemplateColumns={{ base: "1fr 1fr", sm: "auto minmax(0, 1fr) auto" }}
-      gridTemplateAreas={{ base: `"prev next" "title title"`, sm: `"prev title next"` }}
-    >
-      <Button
-        gridArea="prev"
-        size="sm"
-        variant="outline"
-        onClick={() => go(page - 1)}
-        isDisabled={page === 0}
-        w={{ base: "100%", sm: "auto" }}
-      >
-        &larr; Previous
-      </Button>
-      <Text
-        gridArea="title"
-        fontSize="sm"
-        color="gray.500"
-        textAlign="center"
-        minW={0}
-        noOfLines={{ base: 2, sm: 1 }}
-      >
-        Page {page + 1} of {titles.length}: {titles[page] ?? ""}
-      </Text>
-      <Button
-        gridArea="next"
-        size="sm"
-        onClick={() => go(page + 1)}
-        isDisabled={page >= last}
-        w={{ base: "100%", sm: "auto" }}
-      >
-        Next &rarr;
-      </Button>
-    </Box>
-  );
-
   return (
-    <LabPagerContext.Provider value={{ page, register, offsetOf }}>
-      <VStack align="stretch" spacing={6} ref={topRef} sx={{ scrollMarginTop: "80px" }}>
-        <VStack align="stretch" spacing={2}>
-          {nav}
-          <HStack spacing={0} justify="center" flexWrap="wrap" role="tablist" aria-label="Lab pages">
-            {titles.map((title, i) => (
-              <Box
-                key={i}
-                as="button"
-                role="tab"
-                aria-selected={i === page}
-                aria-label={`Page ${i + 1}: ${title}`}
-                title={title}
-                onClick={() => go(i)}
-                // The button is the touch target (at least 28px tall, 24px wide on phones); the dot is drawn inside.
-                display="flex"
-                alignItems="center"
-                justifyContent="center"
-                h={{ base: 7, md: 4 }}
-                minW={{ base: 6, md: 3 }}
-                px={{ base: 1, md: 0.5 }}
-                bg="transparent"
-              >
-                <Box
-                  h={{ base: 3, md: 2 }}
-                  w={i === page ? { base: 8, md: 8 } : { base: 3, md: 2 }}
-                  borderRadius="full"
-                  bg={i === page ? "gray.600" : "gray.300"}
-                  _dark={{ bg: i === page ? "gray.200" : "gray.600" }}
-                  transition="width 0.2s"
-                />
-              </Box>
-            ))}
-          </HStack>
-        </VStack>
-        {children}
-        {titles.length > 1 && nav}
-      </VStack>
-    </LabPagerContext.Provider>
+    <LabPagerContext.Provider value={{ page, titles, reached, go, register, offsetOf }}>{children}</LabPagerContext.Provider>
   );
 }
 

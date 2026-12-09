@@ -107,10 +107,11 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     setProgress(Math.round((indexRef.current / items.length) * 100));
 
     if (followingRef.current) {
+      // Keep the word being revealed at a steady height: each time it drops below the 60% line, the page moves
+      // by exactly that much (about one line), instantly. No big jumps and no animated scrolling to fight the reveal.
       const rect = el.getBoundingClientRect();
-      if (rect.bottom > window.innerHeight * 0.8) {
-        window.scrollBy({ top: rect.bottom - window.innerHeight * 0.55 });
-      }
+      const line = window.innerHeight * 0.6;
+      if (rect.bottom > line) window.scrollBy({ top: rect.bottom - line, behavior: "instant" });
     }
     // A code box or exercise takes a little longer than a word, so the reader can take it in.
     const words = el.hasAttribute("data-reveal-block") ? 4 : 1;
@@ -164,7 +165,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     jumpRef.current = null;
     // A sidebar click turned the page: carry on from the section that was clicked. Otherwise start at the top.
     if (!(pending && applyJump(pending))) {
-      if (scope) scope.scrollIntoView({ block: "start", behavior: "smooth" });
+      if (scope) scope.scrollIntoView({ block: "start", behavior: "instant" });
       else if (pageTurn === 0) root.scrollIntoView({ block: "start" });
       timerRef.current = window.setTimeout(tick, 300);
     }
@@ -257,7 +258,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     followingRef.current = true;
     setFollowing(true);
     const el = itemsRef.current[Math.max(0, indexRef.current - 1)];
-    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.scrollIntoView({ block: "center", behavior: "instant" });
   }, []);
 
   return { active, paused, following, speed, progress, scope, current, controlsOpen, setControlsOpen, start, stop, pause, resume, restart, follow, setSpeed };

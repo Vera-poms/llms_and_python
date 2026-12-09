@@ -12,6 +12,7 @@ import {
   Text,
   VStack,
 } from "@chakra-ui/react";
+import { Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
@@ -23,6 +24,8 @@ import { HintLegend } from "./HintLegend";
 import { DraftStatus } from "./DraftStatus";
 import { emphasizeNumbers } from "./prose";
 import { HintButton } from "./HintButton";
+import { BriefCards, Takeaway } from "./lab/BriefCards";
+import { parseBrief } from "../lib/labBrief";
 import { useLabPages } from "./labPager";
 import { Markdown } from "./Markdown";
 import { SolutionReveal } from "./SolutionReveal";
@@ -397,36 +400,18 @@ function GradedCell({
   }
 
   return (
-    <Box
-      data-nav={cell.role}
-      data-reveal-block=""
-      borderWidth="1px"
-      borderRadius="md"
-      p={{ base: 2, md: 3 }}
-      minW={0}
-      bg={CARD_TINT[cell.role]?.light}
-      _dark={CARD_TINT[cell.role] ? { bg: CARD_TINT[cell.role].dark } : undefined}
-    >
-      <VStack align="stretch" spacing={2}>
-        <HStack justify="space-between" align="start" spacing={2}>
-          <HStack wrap="wrap" spacing={2} minW={0}>
-            <Badge colorScheme={ROLE_COLORS[cell.role] ?? "gray"}>{cell.role}</Badge>
-            <Badge colorScheme="teal">{cell.points} pts</Badge>
-            {status === "pass" && <Badge colorScheme="green">passed</Badge>}
-            {status === "skipped" && <Badge>skipped</Badge>}
-          </HStack>
-          <Button size="xs" colorScheme="blue" flexShrink={0} onClick={run} isLoading={running} isDisabled={checking}>
-            Run
-          </Button>
+    <Box data-nav={cell.role} data-reveal-block="" borderWidth="2px" borderRadius="18px" overflow="hidden" minW={0} bg="card-bg">
+      <CellHeader>
+        <HStack wrap="wrap" spacing={2} minW={0}>
+          <Badge colorScheme={ROLE_COLORS[cell.role] ?? "gray"}>{cell.role}</Badge>
+          <Badge colorScheme="teal">{cell.points} XP</Badge>
+          {status === "pass" && <Badge colorScheme="green">passed</Badge>}
+          {status === "skipped" && <Badge>skipped</Badge>}
         </HStack>
+      </CellHeader>
+      <VStack align="stretch" spacing={3} p={{ base: 3, md: 4 }}>
         <HintLegend hints={hints} />
         <CodeEditor value={source} onChange={edit} onRun={run} onSubmit={submitFromKeyboard} hints={hints} />
-        <HStack>
-          <Button size="sm" colorScheme="green" onClick={submit} isLoading={checking} isDisabled={running || !result || result.outputs.length === 0}>
-            Submit
-          </Button>
-          <DraftStatus status={draft.status} />
-        </HStack>
         {result && <CellOutput result={result} />}
         {status === "skipped" && (
           <Alert status="info" borderRadius="md" py={2}>
@@ -459,14 +444,60 @@ function GradedCell({
             {errorMessage}
           </Alert>
         )}
+      </VStack>
+      <CellFooter>
+        <Button size="sm" colorScheme="red" leftIcon={<Play size={14} aria-hidden />} onClick={run} isLoading={running} isDisabled={checking} textTransform="uppercase">
+          Run
+        </Button>
+        <Button size="sm" variant="outline" onClick={submit} isLoading={checking} isDisabled={running || !result || result.outputs.length === 0}>
+          Submit
+        </Button>
         <HintButton
           labId={labId}
           cellId={gradedId}
           getSource={() => source}
           getOutput={() => (result ? stdoutOf(result) : "")}
         />
-      </VStack>
+        <RestartButton />
+        <DraftStatus status={draft.status} />
+      </CellFooter>
     </Box>
+  );
+}
+
+// Strip above a notebook cell: three window dots, the cell's badges, and the language.
+function CellHeader({ children }: { children?: React.ReactNode }) {
+  return (
+    <HStack justify="space-between" px={4} py={2.5} borderBottomWidth="2px" color="muted-text" fontSize="sm" spacing={3}>
+      <HStack spacing={3} minW={0}>
+        <HStack spacing={1.5} aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <Box key={i} boxSize="10px" borderRadius="full" bg="gray.600" />
+          ))}
+        </HStack>
+        {children}
+      </HStack>
+      <Text flexShrink={0}>Python</Text>
+    </HStack>
+  );
+}
+
+// Strip under a cell: Run, Submit, hint, restart.
+function CellFooter({ children }: { children: React.ReactNode }) {
+  return (
+    <HStack wrap="wrap" spacing={2.5} rowGap={2} px={4} py={3} borderTopWidth="2px" bg="blackAlpha.50" _dark={{ bg: "whiteAlpha.50" }}>
+      {children}
+    </HStack>
+  );
+}
+
+// Asks the lab's NotebookRunner to restart its kernel (the top bar menu uses the same event).
+export const RESTART_KERNEL_EVENT = "lab-restart-kernel";
+function RestartButton() {
+  return (
+    <Button size="sm" variant="ghost" onClick={() => window.dispatchEvent(new CustomEvent(RESTART_KERNEL_EVENT))}>
+      Restart kernel
+    </Button>
   );
 }
 
@@ -531,6 +562,12 @@ export function NotebookRunner({
       setRunning((prev) => ({ ...prev, [cell.index]: false }));
     }
   }
+
+  useEffect(() => {
+    const onRestart = () => void restartKernel();
+    window.addEventListener(RESTART_KERNEL_EVENT, onRestart);
+    return () => window.removeEventListener(RESTART_KERNEL_EVENT, onRestart);
+  }); // re-bound each render so it always calls the latest restartKernel
 
   async function restartKernel() {
     setRestarting(true);
@@ -598,6 +635,16 @@ export function NotebookRunner({
       <VStack align="stretch" spacing={4}>
       {group.cells.map((cell) => {
         if (cell.cell_type === "markdown") {
+          const brief = parseBrief(cell.source);
+          if (brief) {
+            // The XP of the graded cell this brief introduces: the next one after it.
+            const points = cells.slice(cells.indexOf(cell) + 1).find((c) => c.graded_cell_id && c.points)?.points;
+            return (
+              <Box key={cell.index}>
+                <BriefCards brief={brief} labId={labId} points={points ?? undefined} />
+              </Box>
+            );
+          }
           return (
             <Box key={cell.index}>
               <Markdown>{cell.source}</Markdown>
@@ -638,38 +685,28 @@ export function NotebookRunner({
         }
 
         const result = results[cell.index];
-        // A setup cell takes the color of the activity (exercise or project) it prepares for: the next one after it.
-        const activityRole =
-          cell.role === "setup"
-            ? cells.find((c) => c.index > cell.index && (c.role === "exercise" || c.role === "project"))?.role
-            : undefined;
-        const tint = activityRole ? CARD_TINT[activityRole] : undefined;
         const cellBody = (
-          <Box borderWidth="1px" borderRadius="md" p={3} bg={tint?.light} _dark={tint ? { bg: tint.dark } : undefined}>
-            <HStack justify="space-between" mb={2}>
-              <HStack spacing={2} minW={0}>
-                <Badge colorScheme={ROLE_COLORS[cell.role] ?? "gray"}>{cell.role}</Badge>
-                {cell.role === "check" && (
-                  <Text fontSize="xs" color="gray.500">
-                    Runs by itself after the cell above when you press Run or Submit there.
-                  </Text>
-                )}
-              </HStack>
-              <Button
-                size="xs"
-                colorScheme="blue"
-                onClick={() => runCell(cell)}
-                isLoading={running[cell.index]}
-              >
+          <Box borderWidth="2px" borderRadius="18px" overflow="hidden" bg="card-bg">
+            <CellHeader>
+              <Badge colorScheme={ROLE_COLORS[cell.role] ?? "gray"}>{cell.role}</Badge>
+              {cell.role === "check" && (
+                <Text fontSize="xs">Runs by itself after the cell above when you press Run or Submit there.</Text>
+              )}
+            </CellHeader>
+            <Box p={{ base: 3, md: 4 }}>
+              <CodeEditor
+                value={sources[cell.index] ?? ""}
+                onChange={(value) => setSources((prev) => ({ ...prev, [cell.index]: value }))}
+                onRun={() => runCell(cell)}
+              />
+              {result && <CellOutput result={result} />}
+            </Box>
+            <CellFooter>
+              <Button size="sm" colorScheme="red" leftIcon={<Play size={14} aria-hidden />} onClick={() => runCell(cell)} isLoading={running[cell.index]} textTransform="uppercase">
                 Run
               </Button>
-            </HStack>
-            <CodeEditor
-              value={sources[cell.index] ?? ""}
-              onChange={(value) => setSources((prev) => ({ ...prev, [cell.index]: value }))}
-              onRun={() => runCell(cell)}
-            />
-            {result && <CellOutput result={result} />}
+              <RestartButton />
+            </CellFooter>
           </Box>
         );
 
@@ -680,8 +717,22 @@ export function NotebookRunner({
         );
       })}
       </VStack>
+      {takeawayOf(group.cells) && (
+        <Box mt={4}>
+          <Takeaway text={takeawayOf(group.cells)} />
+        </Box>
+      )}
       </Box>
       ))}
     </VStack>
   );
+}
+
+function takeawayOf(cells: NotebookCell[]): string {
+  for (const c of cells) {
+    if (c.cell_type !== "markdown") continue;
+    const text = parseBrief(c.source)?.takeaway;
+    if (text) return text;
+  }
+  return "";
 }
