@@ -1,10 +1,11 @@
-import { Range, Text } from "@codemirror/state";
+import { Range, StateEffect, StateField, Text } from "@codemirror/state";
 import {
   closeHoverTooltips,
   Decoration,
   DecorationSet,
   EditorView,
   hoverTooltip,
+  showTooltip,
   ViewPlugin,
   ViewUpdate,
   WidgetType,
@@ -162,6 +163,63 @@ function renderHintText(dom: HTMLElement, text: string) {
   }
 }
 
+type PinnedHint = { pos: number; end: number; key: string; title?: string; text: string };
+
+// Builds the popup box. A pinned popup (phones) also gets a close button.
+function buildHintDom(title: string | undefined, text: string, onClose?: () => void) {
+  const dom = document.createElement("div");
+  dom.className = "cm-codeHintTooltip";
+  if (onClose) {
+    dom.classList.add("cm-codeHintTooltipPinned");
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "cm-codeHintClose";
+    close.setAttribute("aria-label", "Close hint");
+    close.textContent = "×";
+    close.addEventListener("click", onClose);
+    dom.appendChild(close);
+    // Tapping the popup must not take focus from the editor, or the phone keyboard would close.
+    dom.addEventListener("mousedown", (event) => event.preventDefault());
+  }
+  if (title) {
+    const heading = document.createElement("div");
+    heading.className = "cm-codeHintTitle";
+    heading.textContent = title;
+    dom.appendChild(heading);
+  }
+  renderHintText(dom, text);
+  return dom;
+}
+
+const pinHint = StateEffect.define<PinnedHint | null>();
+
+// A hint the student tapped on a touch screen. It stays until they close it or tap another hint,
+// and it follows the code as they type.
+const pinnedField = StateField.define<PinnedHint | null>({
+  create: () => null,
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(pinHint)) value = effect.value;
+    if (value && tr.docChanged) {
+      value = { ...value, pos: tr.changes.mapPos(value.pos), end: tr.changes.mapPos(value.end) };
+    }
+    return value;
+  },
+  provide: (field) =>
+    showTooltip.compute([field], (state) => {
+      const pinned = state.field(field);
+      if (!pinned) return null;
+      return {
+        pos: pinned.pos,
+        end: pinned.end,
+        above: true,
+        create: (view) => {
+          const dom = buildHintDom(pinned.title, pinned.text, () => view.dispatch({ effects: pinHint.of(null) }));
+          return { dom, mount: () => dom.parentElement?.classList.add("cm-codeHintWrap", "cm-codeHintPinned") };
+        },
+      };
+    }),
+});
+
 export function codeHints(hints: CodeHint[]) {
   const marks = ViewPlugin.fromClass(
     class {
@@ -219,7 +277,57 @@ export function codeHints(hints: CodeHint[]) {
     },
   });
 
+  // Phones have no hover. A quick tap on an underlined word or an ⓘ label pins its hint, and
+  // the hint stays while the student types (the keyboard being open does not close it).
+  let lastPointerType = "mouse";
+  let touchStart: { x: number; y: number; time: number } | null = null;
+
+  const tapTarget = (view: EditorView, event: PointerEvent): PinnedHint | null => {
+    const plugin = view.plugin(marks);
+    if (!plugin) return null;
+    const badge = (event.target as HTMLElement | null)?.closest?.(".cm-codeBlockBadge");
+    if (badge) {
+      const line = view.state.doc.lineAt(view.posAtDOM(badge));
+      const block = plugin.blocks.find((b) => b.firstLine === line.number);
+      return block
+        ? { pos: line.from, end: line.to, key: `l${line.number}`, title: `This ${block.label}`, text: block.text }
+        : null;
+    }
+    const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+    if (pos == null) return null;
+    const token = plugin.tokens.find((r) => pos >= r.from && pos <= r.to);
+    return token ? { pos: token.from, end: token.to, key: `t${token.from}`, text: token.text } : null;
+  };
+
+  const taps = EditorView.domEventHandlers({
+    pointerdown: (event) => {
+      lastPointerType = event.pointerType;
+      touchStart =
+        event.pointerType === "touch" ? { x: event.clientX, y: event.clientY, time: Date.now() } : null;
+      return false;
+    },
+    pointermove: (event) => {
+      lastPointerType = event.pointerType;
+      return false;
+    },
+    pointerup: (event, view) => {
+      const start = touchStart;
+      touchStart = null;
+      if (event.pointerType !== "touch" || !start) return false;
+      const isTap =
+        Date.now() - start.time < 500 && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 10;
+      if (!isTap) return false;
+      const target = tapTarget(view, event);
+      if (!target) return false; // tapping other code keeps the open hint
+      const open = view.state.field(pinnedField);
+      view.dispatch({ effects: pinHint.of(open?.key === target.key ? null : target) });
+      return false; // the tap still places the cursor as usual
+    },
+  });
+
   const tooltip = hoverTooltip((view, pos) => {
+    // Touch screens send fake mouse events after a tap; those must not open a hover popup.
+    if (lastPointerType === "touch") return null;
     const plugin = view.plugin(marks);
     if (!plugin) return null;
     // A plain hint wins; otherwise use the smallest block around the mouse.
@@ -240,20 +348,24 @@ export function codeHints(hints: CodeHint[]) {
       end: token ? token.to : line.to,
       above: true,
       create: () => {
-        const dom = document.createElement("div");
-        dom.className = "cm-codeHintTooltip";
-        if (!token && block) {
-          const title = document.createElement("div");
-          title.className = "cm-codeHintTitle";
-          title.textContent = `This ${block.label}`;
-          dom.appendChild(title);
-        }
-        renderHintText(dom, hit.text);
-        // CodeMirror wraps the popup in its own square box; tag it so the theme can round it.
-        return { dom, mount: () => dom.parentElement?.classList.add("cm-codeHintWrap") };
+        const dom = buildHintDom(!token && block ? `This ${block.label}` : undefined, hit.text);
+        // The box only has its final size once the popup is placed, so check again then.
+        const markScrollable = () => {
+          const wrap = dom.parentElement;
+          if (!wrap) return;
+          wrap.classList.toggle("cm-codeHintScrollable", dom.scrollHeight > dom.clientHeight + 1);
+        };
+        return {
+          dom,
+          mount: () => {
+            dom.parentElement?.classList.add("cm-codeHintWrap");
+            markScrollable();
+          },
+          positioned: markScrollable,
+        };
       },
     };
-  }, { hideOnChange: true });
+  });
 
   const theme = EditorView.baseTheme({
     ".cm-codeHint": {
@@ -286,6 +398,25 @@ export function codeHints(hints: CodeHint[]) {
       // Never block clicks on the code underneath the popup.
       pointerEvents: "none",
       boxShadow: "0 6px 16px rgba(0, 0, 0, 0.18)",
+    },
+    ".cm-tooltip.cm-codeHintWrap.cm-codeHintScrollable": { pointerEvents: "auto" },
+    // A tapped (pinned) popup takes touches so it can scroll and be closed.
+    ".cm-tooltip.cm-codeHintWrap.cm-codeHintPinned": { pointerEvents: "auto" },
+    ".cm-codeHintTooltipPinned": { maxHeight: "40vh", maxWidth: "min(440px, 92vw)" },
+    ".cm-codeHintClose": {
+      float: "right",
+      position: "sticky",
+      top: "0",
+      margin: "-4px -6px 0 8px",
+      width: "28px",
+      height: "28px",
+      border: "none",
+      borderRadius: "999px",
+      background: "rgba(128, 128, 128, 0.25)",
+      color: "inherit",
+      fontSize: "1.1rem",
+      lineHeight: "1",
+      cursor: "pointer",
     },
     "&light .cm-tooltip.cm-codeHintWrap": { border: "1px solid #e2e8f0", backgroundColor: "#ffffff" },
     "&dark .cm-tooltip.cm-codeHintWrap": { border: "1px solid #4a5568", backgroundColor: "#2d3748" },
@@ -332,5 +463,5 @@ export function codeHints(hints: CodeHint[]) {
     "&dark .cm-codeHint": { textDecorationColor: "#63b3ed" },
   });
 
-  return [marks, clicks, tooltip, theme];
+  return [marks, pinnedField, clicks, taps, tooltip, theme];
 }

@@ -143,9 +143,25 @@ class CellResult(Base):
     # Solution reveals: comma-separated part ids ("all" = whole solution) and the points they cost.
     revealed_parts: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
     solution_penalty: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    # True when the pass was credited by a jump test instead of earned by submitting the cell.
+    jumped: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false(), nullable=False)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     first_passed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class UserActivity(Base):
+    """One row per user per active UTC day; drives the learning streak and the daily goals."""
+
+    __tablename__ = "user_activity"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_user_activity_user_day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False)
+    # Midnight UTC of the active day.
+    day: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    points_earned: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    exercises_passed: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
 
 
 class Resource(Base):

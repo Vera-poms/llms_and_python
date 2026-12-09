@@ -1,20 +1,23 @@
-import { Badge, Box, Button, Flex, Heading, HStack, Text, VStack } from "@chakra-ui/react";
+import { Box, Button, Flex, Heading, HStack, Text, VStack } from "@chakra-ui/react";
+import { Gift } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link as RouterLink, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { api } from "../api/client";
 import type { Resource } from "../api/resourceManagement";
 import { ResourceRenderer } from "../components/resources/ResourceRenderer";
-import { ColorModeToggle } from "../components/ColorModeToggle";
-import { CourseNav, CourseSidebar } from "../components/CourseSidebar";
-import { MobileNav, StickyHeader } from "../components/MobileNav";
-import { useAuth } from "../context/AuthContext";
+import { AppShell } from "../components/AppShell";
+import { LessonNode, type NodeState } from "../components/LessonNode";
+import { StatRail } from "../components/StatRail";
+import { TopStats } from "../components/TopStats";
+import { MAX_JUMP_LABS } from "./JumpTestPage";
+import { useStats } from "../lib/stats";
 import { LABS, labNumber, labWeek } from "../data/labs";
 
 interface LabApiResult {
   id: number;
   title: string;
-  progress: { done: boolean; hint_count: number };
+  progress: { done: boolean; hint_count: number; exercise_passed: boolean; started: boolean; jumped: boolean };
 }
 
 interface ScoreApiResult {
@@ -25,13 +28,13 @@ interface ScoreApiResult {
 }
 
 export function LabListPage() {
-  const { logout } = useAuth();
   const navigate = useNavigate();
   const [progressById, setProgressById] = useState<Record<number, LabApiResult["progress"]>>({});
   const [loading, setLoading] = useState(true);
   const [score, setScore] = useState<ScoreApiResult | null>(null);
   const [resources, setResources] = useState<Resource[]>([]);
   const [searchParams, setSearchParams] = useSearchParams();
+  const stats = useStats();
 
   // Weeks with built-in labs always show; other weeks exist once an admin has released a resource.
   const weeks = [...new Set([1, ...LABS.map(labWeek), ...resources.map((r) => r.week)])].sort((a, b) => a - b);
@@ -73,99 +76,110 @@ export function LabListPage() {
     setSearchParams(w === 1 ? {} : { week: String(w) });
   }
 
-  function handleLogout() {
-    logout();
-    navigate("/login");
-  }
+  const firstOpen = weekLabs.find((l) => l.hasContent && !doneIds.has(l.id));
+  const doneCount = weekLabs.filter((l) => doneIds.has(l.id)).length;
+  const OFFSETS = [-60, 40, -20, 55];
 
   return (
-    <Flex maxW="5xl" mx="auto" my={{ base: 6, md: 12 }} px={{ base: 3, md: 4 }} gap={8}>
-      <CourseSidebar
-        weeks={weeks}
-        active={week}
-        labs={LABS}
-        doneIds={doneIds}
-        onSelectWeek={selectWeek}
-      />
-      <Box flex="1" minW={0} maxW="2xl">
-      <StickyHeader alwaysFixed>
-        <HStack minW={0} spacing={3}>
-          <MobileNav title="Course navigation">
-            {(close) => (
-              <CourseNav
-                weeks={weeks}
-                active={week}
-                labs={LABS}
-                doneIds={doneIds}
-                onSelectWeek={selectWeek}
-                onNavigate={close}
-              />
-            )}
-          </MobileNav>
-          <Heading size={{ base: "sm", md: "lg" }} minW={0}>
-            LLM Foundations Course
-          </Heading>
-        </HStack>
-        <HStack spacing={2} flexShrink={0}>
-          <ColorModeToggle />
-          <Button size="sm" variant="outline" flexShrink={0} onClick={handleLogout}>
-            Log out
-          </Button>
-        </HStack>
-      </StickyHeader>
-
-      {weekLabs.length > 0 && score && (
-        <Box mb={6} p={4} borderWidth="1px" borderRadius="md">
-          <Text fontWeight="bold">
-            Course score: {score.percent}% ({score.earned}/{score.possible} points)
+    <AppShell topbar={<TopStats stats={stats} />} rail={<StatRail stats={stats} />}>
+      <Flex
+        bg="red.500"
+        color="white"
+        borderRadius="18px"
+        px={5}
+        py={4}
+        mb={6}
+        justify="space-between"
+        align="center"
+        gap={3}
+        wrap="wrap"
+        sx={{ boxShadow: "0 5px 0 var(--chakra-colors-red-700)" }}
+      >
+        <Box minW={0}>
+          <Text fontSize="xs" fontWeight="900" textTransform="uppercase" letterSpacing="0.08em" opacity={0.85}>
+            Week {week}
           </Text>
-          <Text fontSize="xs" color="gray.500">
-            Python exercises 5 pts &middot; LLM exercises 10 pts &middot; projects 20 pts. Hints are free.
+          <Heading size="md">LLM Foundations Course</Heading>
+          <Text fontSize="sm" opacity={0.92}>
+            {weekLabs.length > 0 ? `${doneCount} of ${weekLabs.length} lessons done` : "Resources for this week"}
+            {score && weekLabs.length > 0 ? ` · ${score.earned} XP earned` : ""}
           </Text>
         </Box>
-      )}
+        <HStack spacing={2} flexWrap="wrap" role="tablist" aria-label="Weeks">
+          {weeks.map((w) => (
+            <Button
+              key={w}
+              size="sm"
+              role="tab"
+              aria-selected={w === week}
+              variant="unstyled"
+              display="inline-flex"
+              alignItems="center"
+              px={3}
+              h={8}
+              borderRadius="12px"
+              borderWidth="2px"
+              borderColor="whiteAlpha.700"
+              bg={w === week ? "white" : "blackAlpha.300"}
+              color={w === week ? "red.600" : "white"}
+              boxShadow="none"
+              onClick={() => selectWeek(w)}
+            >
+              {w}
+            </Button>
+          ))}
+        </HStack>
+      </Flex>
 
       {weekLabs.length > 0 && (
-      <VStack align="stretch" spacing={3}>
-        {weekLabs.map((lab) => {
-          const done = progressById[lab.id]?.done ?? false;
-          const labScore = score?.labs.find((l) => l.lab_id === lab.id);
-          const content = (
-            <HStack justify="space-between" align="start" spacing={3}>
-              <Box minW={0}>
-                <Text fontWeight="bold">
-                  {labNumber(lab)}. {lab.title}
-                </Text>
-                <Text fontSize="sm" color="gray.600">
-                  {lab.summary}
-                </Text>
-              </Box>
-              <VStack spacing={1} align="end" flexShrink={0}>
-                {labScore && <Badge colorScheme="teal">{labScore.percent}%</Badge>}
-                {!loading && done && <Badge colorScheme="green">Done</Badge>}
-              </VStack>
-            </HStack>
-          );
-
-          return lab.hasContent ? (
-            <Box
-              key={lab.id}
-              as={RouterLink}
-              to={`/labs/${lab.id}`}
-              p={4}
-              borderWidth="1px"
-              borderRadius="md"
-              _hover={{ borderColor: "blue.400" }}
-            >
-              {content}
-            </Box>
-          ) : (
-            <Box key={lab.id} p={4} borderWidth="1px" borderRadius="md" opacity={0.5}>
-              {content}
-            </Box>
-          );
-        })}
-      </VStack>
+        <VStack spacing={5} pb={16} pt={6} aria-label="Lesson path">
+          {weekLabs.map((lab, i) => {
+            const done = doneIds.has(lab.id);
+            const pct = score?.labs.find((l) => l.lab_id === lab.id)?.percent ?? 0;
+            // Only the next lesson is open; lessons you have not started yet stay locked until you get there.
+            const started = pct > 0 || (progressById[lab.id]?.started ?? false);
+            const comingSoon = !lab.hasContent;
+            const waiting = !comingSoon && !done && !started && lab.id !== firstOpen?.id;
+            // A jump skips every unfinished lesson before this one, so it needs a test for each (3 at most).
+            const skipping = waiting
+              ? weekLabs.slice(0, i).filter((l) => l.hasContent && !doneIds.has(l.id))
+              : [];
+            const canJump = waiting && skipping.length > 0 && skipping.length <= MAX_JUMP_LABS;
+            // Every test already passed: no need to sit it again, just confirm the jump.
+            const testsPassed = canJump && skipping.every((l) => progressById[l.id]?.exercise_passed);
+            const state: NodeState = comingSoon || waiting ? "locked" : done ? "done" : lab.id === firstOpen?.id ? "current" : "available";
+            return (
+              <LessonNode
+                key={lab.id}
+                state={state}
+                percent={done ? 100 : pct}
+                title={`${labNumber(lab)}. ${lab.title}`}
+                subtitle={loading ? "" : comingSoon ? "Coming soon" : waiting ? "Locked" : done ? (progressById[lab.id]?.jumped ? "Skipped (jump test)" : "Complete") : pct > 0 ? `${Math.round(pct)}% done` : started ? "In progress" : "Not started"}
+                summary={lab.summary}
+                actionLabel={done ? "Review" : started ? "Continue" : "Start"}
+                lockedHint={
+                  comingSoon
+                    ? "Coming soon."
+                    : testsPassed
+                      ? `You passed the test for "${skipping.map((l) => l.title).join('", "')}". Open the jump page to unlock this lesson.`
+                      : canJump
+                      ? `Finish "${firstOpen?.title}" first, or jump here by passing a short test.`
+                      : `Finish "${firstOpen?.title}" first. This one is too far ahead to jump to.`
+                }
+                jumpLabel={testsPassed ? "Review and jump" : "Take the jump test"}
+                onJump={canJump ? () => navigate(`/jump?to=${lab.id}&skip=${skipping.map((l) => l.id).join(",")}`) : undefined}
+                offset={OFFSETS[i % OFFSETS.length]}
+                onClick={() => navigate(`/labs/${lab.id}`)}
+              />
+            );
+          })}
+          <VStack spacing={1} color="muted-text" pt={2}>
+            <Gift size={44} aria-hidden />
+            <Text fontSize="sm" fontWeight="800">
+              Week {week} reward
+            </Text>
+          </VStack>
+        </VStack>
       )}
 
       {resources
@@ -174,7 +188,7 @@ export function LabListPage() {
           <Box key={r.id} mt={8}>
             <Heading size={{ base: "sm", md: "md" }}>{r.title}</Heading>
             {r.summary && (
-              <Text color="gray.600" _dark={{ color: "gray.300" }} mb={3}>
+              <Text color="muted-text" mb={3}>
                 {r.summary}
               </Text>
             )}
@@ -184,7 +198,7 @@ export function LabListPage() {
             />
           </Box>
         ))}
-      </Box>
-    </Flex>
+
+    </AppShell>
   );
 }

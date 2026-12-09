@@ -10,6 +10,7 @@ import { AdminLoginPage } from "./pages/AdminLoginPage";
 import { AdminSignupPage } from "./pages/AdminSignupPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { LabDetailPage } from "./pages/LabDetailPage";
+import { JumpTestPage } from "./pages/JumpTestPage";
 import { LabListPage } from "./pages/LabListPage";
 import { LoginPage } from "./pages/LoginPage";
 import { OwnerHomePage } from "./pages/OwnerHomePage";
@@ -44,7 +45,7 @@ export default function App() {
   const { userId } = useAuth();
   useRememberLastPage();
   // Pages with their own header carry the toggle inline; the rest get a floating one.
-  const hasHeader = ["/labs", "/owner", "/admin"].includes(pathname.replace(/\/$/, "")) || /^\/labs\/[^/]+/.test(pathname);
+  const hasHeader = ["/labs", "/jump", "/owner", "/admin"].includes(pathname.replace(/\/$/, "")) || /^\/labs\/[^/]+/.test(pathname);
   return (
     <>
       {!hasHeader && <ColorModeToggle floating />}
@@ -58,6 +59,14 @@ export default function App() {
         element={
           <RequireAuth>
             <LabListPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/jump"
+        element={
+          <RequireAuth>
+            <JumpTestPage />
           </RequireAuth>
         }
       />

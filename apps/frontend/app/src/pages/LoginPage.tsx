@@ -46,7 +46,7 @@ export function LoginPage() {
   }
 
   return (
-    <Box maxW="sm" mx="auto" mt={{ base: 8, md: 20 }} px={{ base: 4, md: 0 }} pb={10}>
+    <Box maxW="sm" mx="auto" mt={{ base: 12, md: 20 }} mb={10} p={{ base: 5, md: 8 }} borderWidth="2px" borderRadius="18px" bg="card-bg" w={{ base: "calc(100% - 1.5rem)", sm: "full" }}>
       <Heading size="lg" mb={6}>
         Log in
       </Heading>
@@ -71,7 +71,7 @@ export function LoginPage() {
               {error}
             </Alert>
           )}
-          <Button type="submit" colorScheme="blue" isLoading={loading} loadingText="Logging in…">
+          <Button type="submit" colorScheme="red" isLoading={loading} loadingText="Logging in…">
             Log in
           </Button>
         </VStack>

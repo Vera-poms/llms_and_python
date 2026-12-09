@@ -11,18 +11,8 @@ import {
   VStack,
   useDisclosure,
 } from "@chakra-ui/react";
+import { Menu } from "lucide-react";
 import type { ReactNode } from "react";
-
-// Chakra's icon package isn't a dependency, so the hamburger is drawn here.
-function HamburgerIcon() {
-  return (
-    <Box as="svg" viewBox="0 0 24 24" boxSize={5} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <line x1="3" y1="6" x2="21" y2="6" strokeLinecap="round" />
-      <line x1="3" y1="12" x2="21" y2="12" strokeLinecap="round" />
-      <line x1="3" y1="18" x2="21" y2="18" strokeLinecap="round" />
-    </Box>
-  );
-}
 
 // The sidebar nav as a slide-in drawer on small screens. `hideFrom` is the breakpoint at which the
 // page shows its own static sidebar instead, so the hamburger disappears from that width up.
@@ -41,7 +31,7 @@ export function MobileNav({
     <>
       <IconButton
         aria-label={`Open ${title.toLowerCase()}`}
-        icon={<HamburgerIcon />}
+        icon={<Menu size={20} aria-hidden />}
         variant="outline"
         size="sm"
         flexShrink={0}
@@ -89,7 +79,7 @@ export function StickyHeader({
       zIndex="docked"
       bg="chakra-body-bg"
       py={alwaysFixed ? 2 : { base: 2, [hideFrom]: 0 }}
-      borderBottomWidth={alwaysFixed ? "1px" : { base: "1px", [hideFrom]: 0 }}
+      borderBottomWidth={alwaysFixed ? "2px" : { base: "2px", [hideFrom]: 0 }}
       mb={{ base: 4, [hideFrom]: 6 }}
     >
       {children}

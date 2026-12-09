@@ -118,6 +118,12 @@ class AdminUserUpdate(BaseModel):
 
 
 class LabProgressOut(BaseModel):
+    # True once the lab's exercise has passed (e.g. through a jump test), even if the lab is not finished.
+    exercise_passed: bool = False
+    # Any real activity in the lab: reading it, saving code, or submitting an attempt.
+    started: bool = False
+    # Done only because the lab was jumped over: its exercises were credited, not practised.
+    jumped: bool = False
     done: bool
     hint_count: int
 
@@ -210,6 +216,7 @@ class CellResultOut(BaseModel):
     passed: bool
     attempts: int
     hints_used: int = 0
+    jumped: bool = False
     feedback: str | None = None
 
 
@@ -273,6 +280,33 @@ class ScoreOut(BaseModel):
     possible: int
     percent: float
     labs: list[LabScoreOut]
+
+
+class JumpRequest(BaseModel):
+    # The labs being skipped, in course order. Each one's exercise must already be passed.
+    skipped: list[int]
+
+
+class GoalOut(BaseModel):
+    key: str
+    label: str
+    progress: int
+    target: int
+
+
+class StatsOut(BaseModel):
+    xp: int
+    level: int
+    level_name: str
+    xp_into_level: int
+    xp_for_next_level: int
+    streak: int
+    longest_streak: int
+    # Monday..Sunday of the current week: was the user active that day.
+    week: list[bool]
+    today_index: int
+    practiced_today: bool
+    goals: list[GoalOut]
 
 
 class NotebookCellOut(BaseModel):

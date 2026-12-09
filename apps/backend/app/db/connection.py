@@ -37,6 +37,7 @@ def init_db() -> None:
     _ensure_cell_results_hints_column()
     _ensure_cell_results_solution_columns()
     _ensure_bookmark_text_columns()
+    _ensure_user_activity_day_is_datetime()
 
 
 def _ensure_user_is_admin_column() -> None:
@@ -68,5 +69,19 @@ def _ensure_cell_results_solution_columns() -> None:
     with engine.begin() as conn:
         if "revealed_parts" not in existing:
             conn.execute(text("ALTER TABLE cell_results ADD COLUMN revealed_parts TEXT NOT NULL DEFAULT ''"))
+        if "jumped" not in existing:
+            conn.execute(text("ALTER TABLE cell_results ADD COLUMN jumped BOOLEAN NOT NULL DEFAULT FALSE"))
+            # Earlier jumps credited cells that were never submitted: passed with no attempts.
+            conn.execute(text("UPDATE cell_results SET jumped = TRUE WHERE passed AND attempts = 0"))
         if "solution_penalty" not in existing:
             conn.execute(text("ALTER TABLE cell_results ADD COLUMN solution_penalty INTEGER NOT NULL DEFAULT 0"))
+
+
+def _ensure_user_activity_day_is_datetime() -> None:
+    # The first version of user_activity stored `day` as a DATE; it is now a timestamp (midnight UTC).
+    if engine.dialect.name != "postgresql":
+        return
+    columns = {c["name"]: c for c in inspect(engine).get_columns("user_activity")}
+    if "day" in columns and type(columns["day"]["type"]).__name__ == "DATE":
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE user_activity ALTER COLUMN day TYPE TIMESTAMP WITH TIME ZONE USING day::timestamp AT TIME ZONE 'UTC'"))

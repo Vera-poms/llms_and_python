@@ -1,4 +1,5 @@
-import { Alert, AlertIcon, Badge, Box, Button, Flex, HStack, Link, Stack, Text, VStack } from "@chakra-ui/react";
+import { Alert, AlertIcon, Box, Button, Flex, HStack, Stack, Text, VStack } from "@chakra-ui/react";
+import { ArrowLeft, Check, Flame, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link as RouterLink, useNavigate, useParams } from "react-router-dom";
 
@@ -10,6 +11,7 @@ import { MobileNav, StickyHeader } from "../components/MobileNav";
 import { NotebookRunner } from "../components/NotebookRunner";
 import { ReviewModal, type ReviewTarget } from "../components/ReviewModal";
 import { BookmarkToolbar } from "../components/BookmarkToolbar";
+import { useStats } from "../lib/stats";
 import { useBookmark } from "../hooks/useBookmark";
 import { useTextSelection } from "../hooks/useTextSelection";
 import { LABS, labWeek } from "../data/labs";
@@ -105,6 +107,7 @@ export function LabDetailPage() {
   const lab = LABS.find((l) => l.id === id);
   const Reading = READINGS[id];
 
+  const stats = useStats();
   const readingRef = useRef<HTMLDivElement>(null);
   const notebookRef = useRef<HTMLDivElement>(null);
   const outline = useLabOutline(readingRef, notebookRef);
@@ -114,6 +117,7 @@ export function LabDetailPage() {
   const [resumeDismissed, setResumeDismissed] = useState(false);
   const [reviewing, setReviewing] = useState<ReviewTarget | null>(null);
   const [done, setDone] = useState(false);
+  const [jumped, setJumped] = useState(false);
   const [score, setScore] = useState<{ earned: number; possible: number; percent: number } | null>(null);
 
   // Completion is earned, not ticked: the server sets it once every graded item in the lab passes.
@@ -122,6 +126,7 @@ export function LabDetailPage() {
       const match = response.data.find((l: { id: number }) => l.id === id);
       if (match) {
         setDone(match.progress.done);
+        setJumped(Boolean(match.progress.jumped));
       }
     });
     api.get(`/labs/scores`).then((response) => {
@@ -178,11 +183,31 @@ export function LabDetailPage() {
           <MobileNav title="Lab sections" hideFrom="lg">
             {(close) => <LabNav outline={outline} onNavigate={close} onReview={openReview} bookmark={bookmark} />}
           </MobileNav>
-          <Link as={RouterLink} to={labWeek(lab) === 1 ? "/labs" : `/labs?week=${labWeek(lab)}`} color="blue.500">
-            &larr; All labs
-          </Link>
+          <Button
+            as={RouterLink}
+            to={labWeek(lab) === 1 ? "/labs" : `/labs?week=${labWeek(lab)}`}
+            size="sm"
+            variant="outline"
+            leftIcon={<ArrowLeft size={16} aria-hidden />}
+          >
+            All labs
+          </Button>
         </HStack>
-        <ColorModeToggle />
+        <HStack spacing={3}>
+          {stats && (
+            <HStack spacing={1} fontWeight="900" color={stats.practiced_today ? "red.500" : "muted-text"} title="Day streak">
+              <Flame size={18} aria-hidden />
+              <Text>{stats.streak}</Text>
+            </HStack>
+          )}
+          {stats && (
+            <HStack spacing={1} fontWeight="900" title="Course points (XP)">
+              <Zap size={18} aria-hidden />
+              <Text>{stats.xp}</Text>
+            </HStack>
+          )}
+          <ColorModeToggle />
+        </HStack>
       </StickyHeader>
 
       <VStack
@@ -226,10 +251,15 @@ export function LabDetailPage() {
 
         <Box borderTopWidth="1px" pt={4}>
           <Stack direction={{ base: "column", sm: "row" }} justify="space-between" spacing={2}>
-            {done ? (
-              <Badge colorScheme="green" fontSize="sm" px={2} py={1} alignSelf="start">
-                Lab complete
-              </Badge>
+            {done && jumped ? (
+              <Text fontSize="sm" fontWeight="800" alignSelf="start">
+                Skipped with the jump test. This lab is marked done, but you have not practised it yet.
+              </Text>
+            ) : done ? (
+              <HStack alignSelf="start" bg="red.500" color="white" px={4} py={2} borderRadius="14px" fontWeight="900" sx={{ boxShadow: "0 4px 0 var(--chakra-colors-red-700)" }}>
+                <Check size={18} aria-hidden />
+                <Text>Lab complete</Text>
+              </HStack>
             ) : (
               <Text fontSize="sm" color="gray.500">
                 Pass every exercise and the project to complete this lab.
@@ -237,7 +267,7 @@ export function LabDetailPage() {
             )}
             {score && (
               <Text fontSize="sm" color="gray.500">
-                Score: {score.earned}/{score.possible} points ({score.percent}%)
+                {score.earned}/{score.possible} XP ({score.percent}%)
               </Text>
             )}
           </Stack>

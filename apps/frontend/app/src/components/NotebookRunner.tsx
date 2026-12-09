@@ -297,7 +297,7 @@ function GradedCell({
   const [result, setResult] = useState<RunResult | null>(null);
   const [running, setRunning] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [status, setStatus] = useState<"idle" | "pass" | "fail">("idle");
+  const [status, setStatus] = useState<"idle" | "pass" | "fail" | "skipped">("idle");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const draft = useCodeDraft(labId, gradedId, source);
@@ -322,10 +322,12 @@ function GradedCell({
     api
       .get(`/labs/${labId}/cells/results`)
       .then((response) => {
-        const saved = (response.data as { cell_id: string; passed: boolean; feedback: string | null }[]).find(
+        const saved = (response.data as { cell_id: string; passed: boolean; jumped?: boolean; feedback: string | null }[]).find(
           (r) => r.cell_id === gradedId,
         );
-        if (saved?.passed) {
+        if (saved?.passed && saved.jumped) {
+          setStatus("skipped");
+        } else if (saved?.passed) {
           setStatus("pass");
           setFeedback(saved.feedback);
         }
@@ -411,6 +413,7 @@ function GradedCell({
             <Badge colorScheme={ROLE_COLORS[cell.role] ?? "gray"}>{cell.role}</Badge>
             <Badge colorScheme="teal">{cell.points} pts</Badge>
             {status === "pass" && <Badge colorScheme="green">passed</Badge>}
+            {status === "skipped" && <Badge>skipped</Badge>}
           </HStack>
           <Button size="xs" colorScheme="blue" flexShrink={0} onClick={run} isLoading={running} isDisabled={checking}>
             Run
@@ -425,6 +428,12 @@ function GradedCell({
           <DraftStatus status={draft.status} />
         </HStack>
         {result && <CellOutput result={result} />}
+        {status === "skipped" && (
+          <Alert status="info" borderRadius="md" py={2}>
+            <AlertIcon />
+            Skipped with the jump test, so you have not practised this yet. Run it and press Submit to practise.
+          </Alert>
+        )}
         {status === "pass" && (
           <Alert status="success" borderRadius="md" py={2}>
             <AlertIcon />
@@ -479,10 +488,13 @@ export function NotebookRunner({
   labId,
   needsApiKey,
   onProgress,
+  jump = false,
 }: {
   labId: number;
   needsApiKey?: boolean;
   onProgress?: () => void;
+  // Jump-test mode: only the setup and the exercise are shown (nothing from the solution on, so no project).
+  jump?: boolean;
 }) {
   const [cells, setCells] = useState<NotebookCell[] | null>(null);
   const [sources, setSources] = useState<Record<number, string>>({});
@@ -495,7 +507,11 @@ export function NotebookRunner({
 
   useEffect(() => {
     api.get(`/notebooks/${labId}`).then((response) => {
-      const fetchedCells: NotebookCell[] = response.data.cells;
+      let fetchedCells: NotebookCell[] = response.data.cells;
+      if (jump) {
+        const solutionAt = fetchedCells.findIndex((c) => c.role === "solution");
+        if (solutionAt >= 0) fetchedCells = fetchedCells.slice(0, solutionAt);
+      }
       setCells(fetchedCells);
       const initialSources: Record<number, string> = {};
       for (const cell of fetchedCells) {
@@ -503,7 +519,7 @@ export function NotebookRunner({
       }
       setSources(initialSources);
     });
-  }, [labId]);
+  }, [labId, jump]);
 
   async function runCell(cell: NotebookCell) {
     if (running[cell.index]) return;

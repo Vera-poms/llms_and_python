@@ -1,4 +1,5 @@
 import { Box, Button, Flex, Text, VStack } from "@chakra-ui/react";
+import { Bookmark, Star } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 
 import type { BookmarkState } from "../hooks/useBookmark";
@@ -241,9 +242,9 @@ export function LabNav({
                   py={1}
                   fontSize={item.level === 0 ? "sm" : "xs"}
                   borderLeftWidth="2px"
-                  borderLeftColor={isActive ? "blue.500" : "transparent"}
+                  borderLeftColor={isActive ? "red.500" : "transparent"}
                   fontWeight={isActive ? "bold" : item.level === 0 ? "semibold" : "normal"}
-                  color={isActive ? "blue.600" : undefined}
+                  color={isActive ? "red.500" : undefined}
                   aria-current={isActive ? "true" : undefined}
                   onClick={() => {
                     jump(item.id);
@@ -264,7 +265,7 @@ export function LabNav({
                     _hover={{ opacity: 1 }}
                     onClick={() => (isMarked ? bookmark.clear() : bookmark.save(item))}
                   >
-                    🔖
+                    <Bookmark size={14} aria-hidden />
                   </Box>
                 )}
                 {onReview && (
@@ -281,7 +282,7 @@ export function LabNav({
                       onNavigate?.();
                     }}
                   >
-                    ☆
+                    <Star size={14} aria-hidden />
                   </Box>
                 )}
               </Flex>
@@ -337,7 +338,7 @@ export function LabNav({
           <Button
             size="sm"
             variant="outline"
-            leftIcon={<span aria-hidden="true">🔖</span>}
+            leftIcon={<Bookmark size={16} aria-hidden />}
             isDisabled={!activeItem}
             onClick={() => activeItem && bookmark.save(activeItem)}
           >
@@ -349,7 +350,7 @@ export function LabNav({
         <Button
           size="sm"
           variant="outline"
-          leftIcon={<span aria-hidden="true">★</span>}
+          leftIcon={<Star size={16} aria-hidden />}
           onClick={() => {
             onReview("");
             onNavigate?.();

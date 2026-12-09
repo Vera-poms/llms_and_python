@@ -62,7 +62,7 @@ export function PracticeCell({
   const [result, setResult] = useState<RunResult | null>(null);
   const [running, setRunning] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [checkStatus, setCheckStatus] = useState<"idle" | "pass" | "fail">("idle");
+  const [checkStatus, setCheckStatus] = useState<"idle" | "pass" | "fail" | "skipped">("idle");
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const draft = useCodeDraft(labId, cellId, source);
@@ -83,10 +83,12 @@ export function PracticeCell({
     api
       .get(`/labs/${labId}/cells/results`)
       .then((response) => {
-        const saved = (response.data as { cell_id: string; passed: boolean; feedback: string | null }[]).find(
+        const saved = (response.data as { cell_id: string; passed: boolean; jumped?: boolean; feedback: string | null }[]).find(
           (r) => r.cell_id === cellId,
         );
-        if (saved?.passed) {
+        if (saved?.passed && saved.jumped) {
+          setCheckStatus("skipped");
+        } else if (saved?.passed) {
           setCheckStatus("pass");
           setFeedback(saved.feedback);
         }
@@ -185,6 +187,12 @@ export function PracticeCell({
           <DraftStatus status={draft.status} />
         </HStack>
         {result && <CellOutput result={result} />}
+        {checkStatus === "skipped" && (
+          <Alert status="info" borderRadius="md" py={2}>
+            <AlertIcon />
+            Skipped with the jump test, so you have not practised this yet. Run it and press Submit to practise.
+          </Alert>
+        )}
         {checkStatus === "pass" && (
           <Alert status="success" borderRadius="md" py={2}>
             <AlertIcon />

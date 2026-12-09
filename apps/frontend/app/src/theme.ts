@@ -49,6 +49,8 @@ export const theme = extendTheme({
       "chakra-body-bg": { _light: "#ffffff", _dark: "#000000" },
       "chakra-body-text": { _light: "#0d0d0d", _dark: "#f5f5f5" },
       "chakra-border-color": { _light: "#dcdcdc", _dark: "#333333" },
+      "card-bg": { _light: "#ffffff", _dark: "#111111" },
+      "muted-text": { _light: "#737373", _dark: "#9a9a9a" },
     },
   },
   components: {
@@ -56,12 +58,25 @@ export const theme = extendTheme({
       defaultProps: { colorScheme: "red" },
     },
     Button: {
+      baseStyle: { borderRadius: "14px", fontWeight: "800", letterSpacing: "0.03em" },
       variants: {
-        // Solid buttons: red in light mode, red in dark mode too, with white text.
+        // Chunky solid buttons: red with a darker bottom lip that squashes when pressed.
         solid: ({ colorScheme: c }: { colorScheme: string }) =>
           c === "gray"
             ? {}
-            : { bg: `${c}.500`, color: "white", _hover: { bg: `${c}.600`, _disabled: { bg: `${c}.500` } }, _active: { bg: `${c}.700` } },
+            : {
+                bg: `${c}.500`,
+                color: "white",
+                boxShadow: `0 4px 0 var(--chakra-colors-${c}-700)`,
+                transition: "transform .08s, box-shadow .08s, background .15s",
+                _hover: { bg: `${c}.600`, _disabled: { bg: `${c}.500` } },
+                _active: { bg: `${c}.600`, transform: "translateY(3px)", boxShadow: `0 1px 0 var(--chakra-colors-${c}-700)` },
+              },
+        outline: {
+          borderWidth: "2px",
+          boxShadow: "0 3px 0 var(--chakra-colors-chakra-border-color)",
+          _active: { transform: "translateY(2px)", boxShadow: "0 1px 0 var(--chakra-colors-chakra-border-color)" },
+        },
       },
     },
   },
@@ -90,6 +105,7 @@ export const theme = extendTheme({
         maxW: "100%",
         overflowX: "auto",
       },
+      "@keyframes lesson-bob": { "50%": { transform: "translateY(-5px)" } },
       img: {
         maxW: "100%",
         height: "auto",

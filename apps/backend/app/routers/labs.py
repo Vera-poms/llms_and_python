@@ -22,12 +22,14 @@ from schemas import (
     HighlightCreate,
     HighlightOut,
     HighlightUpdate,
+    JumpRequest,
     LabOut,
     LabProgressOut,
     ProgressUpdate,
     ReadingProgressOut,
     ReadingProgressSave,
     ScoreOut,
+    StatsOut,
     SolutionPartOut,
     SolutionPartsRequest,
     SolutionPartsResponse,
@@ -35,7 +37,7 @@ from schemas import (
     SolutionRevealResponse,
 )
 import solutions
-from scoring import compute_score
+from scoring import compute_score, compute_stats, touch_activity
 
 router = APIRouter(prefix="/labs", tags=["labs"])
 logger = logging.getLogger(__name__)
@@ -149,11 +151,16 @@ def _record_result(db: Session, user_id: int, lab_id: int, cell_id: str, verdict
     result.attempts += 1
     result.feedback = verdict.feedback
     result.last_attempt_at = now
-    if verdict.correct and not result.passed:
+    newly_passed = verdict.correct and not result.passed
+    if verdict.correct and result.jumped:
+        result.jumped = False  # really practised now
+    if newly_passed:
         result.passed = True
         result.first_passed_at = now
 
     db.commit()
+    # Any judged run keeps the streak alive; a first pass also counts toward today's goals.
+    touch_activity(db, user_id, points=exercises.get_item(lab_id, cell_id).points if newly_passed else 0, passed=newly_passed)
 
 
 @router.get("", response_model=list[LabOut])
@@ -167,6 +174,28 @@ def list_labs(
         for row in db.query(LabProgress).filter(LabProgress.user_id == current_user.id).all()
     }
 
+    exercise_passed = {
+        r.lab_id
+        for r in db.query(CellResult.lab_id)
+        .filter(
+            CellResult.user_id == current_user.id,
+            CellResult.cell_id == exercises.NOTEBOOK_EXERCISE_ID,
+            CellResult.passed.is_(True),
+        )
+        .all()
+    }
+
+    jumped_labs = {
+        row[0]
+        for row in db.query(CellResult.lab_id)
+        .filter(CellResult.user_id == current_user.id, CellResult.jumped.is_(True))
+        .distinct()
+        .all()
+    }
+    started: set[int] = set()
+    for model in (ReadingProgress, CellCode, CellResult):
+        started |= {row[0] for row in db.query(model.lab_id).filter(model.user_id == current_user.id).distinct().all()}
+
     result = []
     for lab in labs:
         progress = progress_by_lab.get(lab.id)
@@ -177,6 +206,9 @@ def list_labs(
                 progress=LabProgressOut(
                     done=progress.done if progress else False,
                     hint_count=progress.hint_count if progress else 0,
+                    exercise_passed=lab.id in exercise_passed,
+                    jumped=lab.id in jumped_labs,
+                    started=lab.id in started or bool(progress and (progress.done or progress.hint_count)),
                 ),
             )
         )
@@ -189,6 +221,60 @@ def get_scores(
     db: Session = Depends(get_db),
 ) -> ScoreOut:
     return compute_score(db, current_user.id)
+
+
+@router.get("/stats", response_model=StatsOut)
+def get_stats(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StatsOut:
+    return compute_stats(db, current_user.id)
+
+
+MAX_JUMP_LABS = 3
+
+
+@router.post("/jump", response_model=StatsOut)
+def jump_ahead(
+    payload: JumpRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> StatsOut:
+    """Skip labs by passing each one's exercise (the jump test). Every graded item in a skipped lab then counts as passed."""
+    skipped = list(dict.fromkeys(payload.skipped))
+    if not skipped or len(skipped) > MAX_JUMP_LABS or any(lab_id not in exercises.LAB_IDS for lab_id in skipped):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"You can jump over 1 to {MAX_JUMP_LABS} labs at a time")
+    for lab_id in skipped:
+        tested = (
+            db.query(CellResult)
+            .filter(
+                CellResult.user_id == current_user.id,
+                CellResult.lab_id == lab_id,
+                CellResult.cell_id == exercises.NOTEBOOK_EXERCISE_ID,
+                CellResult.passed.is_(True),
+            )
+            .first()
+        )
+        if tested is None:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=f"Pass the lab {lab_id} test first")
+
+    now = datetime.now(timezone.utc)
+    for lab_id in skipped:
+        for item in exercises.items_for_lab(lab_id):
+            result = _get_or_create_result(db, current_user.id, lab_id, item.cell_id)
+            if not result.passed:
+                result.passed = True
+                result.jumped = True
+                result.first_passed_at = now
+        progress = db.query(LabProgress).filter(LabProgress.user_id == current_user.id, LabProgress.lab_id == lab_id).first()
+        if progress is None:
+            progress = LabProgress(user_id=current_user.id, lab_id=lab_id)
+            db.add(progress)
+        progress.done = True
+    db.commit()
+    # Jumping keeps the streak alive but is not practice: its XP does not count toward today's goals.
+    touch_activity(db, current_user.id)
+    return compute_stats(db, current_user.id)
 
 
 @router.patch("/{lab_id}/progress", response_model=LabProgressOut)
@@ -235,7 +321,7 @@ def list_cell_results(
     )
     return [
         CellResultOut(
-            cell_id=r.cell_id, passed=r.passed, attempts=r.attempts, hints_used=r.hints_used, feedback=r.feedback
+            cell_id=r.cell_id, passed=r.passed, attempts=r.attempts, hints_used=r.hints_used, jumped=r.jumped, feedback=r.feedback
         )
         for r in rows
     ]
@@ -398,6 +484,7 @@ def save_reading_progress(
     # Set by hand so a visit that doesn't change the page still counts as the latest read.
     saved.updated_at = datetime.now(timezone.utc)
     db.commit()
+    touch_activity(db, current_user.id)
     return ReadingProgressOut(lab_id=lab_id, page=saved.page)
 
 
