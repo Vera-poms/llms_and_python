@@ -1,4 +1,4 @@
-import { Range, StateEffect, StateField, Text } from "@codemirror/state";
+import { EditorState, Range, StateEffect, StateField, Text } from "@codemirror/state";
 import {
   closeHoverTooltips,
   Decoration,
@@ -192,13 +192,27 @@ function buildHintDom(title: string | undefined, text: string, onClose?: () => v
   return dom;
 }
 
-// While the student is typing in the editor, a hint must not sit on the line they are writing. It is moved to just
-// below the cursor's line (and shrunk to fit the space left on screen) instead of staying where the mouse found it.
+// A hint opens where the mouse is. Only when the blinking cursor is in the same area as the hint (the same lines as
+// the hovered word, or inside the hovered block) is it moved to just below the cursor's line, and shrunk to fit the
+// space left on screen, so it never sits on the code being written. Anywhere else it stays by the mouse.
 // The cursor's position is measured in the editor's own measure step (layout cannot be read while a tooltip is being
 // placed), kept here, and applied whenever a hint is placed or the cursor moves.
+type HintArea = { from: number; to: number };
+// The part of the code each open popup explains. A pinned popup has none: it always follows the cursor.
+const hintAreas = new WeakMap<HTMLElement, HintArea>();
+
+function cursorInArea(state: EditorState, area: HintArea | undefined, head: number): boolean {
+  if (!area) return true;
+  const doc = state.doc;
+  const from = doc.lineAt(Math.min(area.from, doc.length)).from;
+  const to = doc.lineAt(Math.min(area.to, doc.length)).to;
+  return head >= from && head <= to;
+}
+
 const cursorTracker = ViewPlugin.fromClass(
   class {
     bottom: number | null = null;
+    head = 0;
     // Scrolling the page moves the code under a popup that is placed in screen coordinates, so a hover popup
     // closes and a pinned one is measured again and follows the code.
     onScroll = () => {
@@ -212,6 +226,13 @@ const cursorTracker = ViewPlugin.fromClass(
       window.removeEventListener("scroll", this.onScroll);
     }
     update(update: ViewUpdate) {
+      if (update.docChanged) {
+        // Typing shifts the code, so the areas the open popups explain shift with it.
+        this.view.dom.querySelectorAll<HTMLElement>(".cm-codeHintTooltip").forEach((dom) => {
+          const area = hintAreas.get(dom);
+          if (area) hintAreas.set(dom, { from: update.changes.mapPos(area.from), to: update.changes.mapPos(area.to, 1) });
+        });
+      }
       if (!(update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged || update.viewportChanged)) return;
       this.measure();
     }
@@ -219,7 +240,8 @@ const cursorTracker = ViewPlugin.fromClass(
       this.view.requestMeasure({
         key: this,
         read: (view) => {
-          const rect = view.hasFocus ? view.coordsAtPos(view.state.selection.main.head) : null;
+          this.head = view.state.selection.main.head;
+          const rect = view.hasFocus ? view.coordsAtPos(this.head) : null;
           // A cursor scrolled off screen must not drag the popup to the edge of the page.
           const bottom = rect && rect.bottom > 0 && rect.bottom < window.innerHeight ? rect.bottom : null;
           // Stored while reading, so a popup placed in this same cycle already sees the fresh value.
@@ -229,7 +251,7 @@ const cursorTracker = ViewPlugin.fromClass(
         write: (bottom) => {
           this.view.dom.querySelectorAll<HTMLElement>(".cm-codeHintWrap").forEach((wrap) => {
             const dom = wrap.querySelector<HTMLElement>(".cm-codeHintTooltip");
-            if (dom) applyBelowCursor(bottom, wrap, dom);
+            if (dom) applyBelowCursor(cursorInArea(this.view.state, hintAreas.get(dom), this.head) ? bottom : null, wrap, dom);
           });
         },
       });
@@ -259,7 +281,9 @@ function applyBelowCursor(bottom: number | null, wrap: HTMLElement, dom: HTMLEle
 function placeBelowCursor(view: EditorView, dom: HTMLElement): void {
   const wrap = dom.parentElement;
   if (!wrap) return;
-  applyBelowCursor(view.plugin(cursorTracker)?.bottom ?? null, wrap, dom);
+  const tracker = view.plugin(cursorTracker);
+  const near = tracker ? cursorInArea(view.state, hintAreas.get(dom), tracker.head) : false;
+  applyBelowCursor(near ? (tracker?.bottom ?? null) : null, wrap, dom);
 }
 
 const pinHint = StateEffect.define<PinnedHint | null>();
@@ -445,7 +469,8 @@ export function codeHints(hints: CodeHint[]) {
       above: true,
       create: (tooltipView) => {
         const dom = buildHintDom(!token && block ? `This ${block.label}` : undefined, hit.text);
-        open = { key, result, dom, x: mouse.x, y: mouse.y };
+        hintAreas.set(dom, token ? { from: token.from, to: token.to } : { from: block.from, to: block.to });
+        open ={ key, result, dom, x: mouse.x, y: mouse.y };
         return {
           dom,
           mount: () => {
