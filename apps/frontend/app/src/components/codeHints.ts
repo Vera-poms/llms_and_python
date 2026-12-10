@@ -6,6 +6,7 @@ import {
   EditorView,
   hoverTooltip,
   showTooltip,
+  Tooltip,
   ViewPlugin,
   ViewUpdate,
   WidgetType,
@@ -198,13 +199,34 @@ function buildHintDom(title: string | undefined, text: string, onClose?: () => v
 const cursorTracker = ViewPlugin.fromClass(
   class {
     bottom: number | null = null;
-    constructor(readonly view: EditorView) {}
+    // Scrolling the page moves the code under a popup that is placed in screen coordinates, so a hover popup
+    // closes and a pinned one is measured again and follows the code.
+    onScroll = () => {
+      this.view.dispatch({ effects: closeHoverTooltips });
+      this.measure();
+    };
+    constructor(readonly view: EditorView) {
+      window.addEventListener("scroll", this.onScroll, { passive: true });
+    }
+    destroy() {
+      window.removeEventListener("scroll", this.onScroll);
+    }
     update(update: ViewUpdate) {
       if (!(update.docChanged || update.selectionSet || update.focusChanged || update.geometryChanged || update.viewportChanged)) return;
+      this.measure();
+    }
+    measure() {
       this.view.requestMeasure({
-        read: (view) => (view.hasFocus ? (view.coordsAtPos(view.state.selection.main.head)?.bottom ?? null) : null),
-        write: (bottom) => {
+        key: this,
+        read: (view) => {
+          const rect = view.hasFocus ? view.coordsAtPos(view.state.selection.main.head) : null;
+          // A cursor scrolled off screen must not drag the popup to the edge of the page.
+          const bottom = rect && rect.bottom > 0 && rect.bottom < window.innerHeight ? rect.bottom : null;
+          // Stored while reading, so a popup placed in this same cycle already sees the fresh value.
           this.bottom = bottom;
+          return bottom;
+        },
+        write: (bottom) => {
           this.view.dom.querySelectorAll<HTMLElement>(".cm-codeHintWrap").forEach((wrap) => {
             const dom = wrap.querySelector<HTMLElement>(".cm-codeHintTooltip");
             if (dom) applyBelowCursor(bottom, wrap, dom);
@@ -215,14 +237,23 @@ const cursorTracker = ViewPlugin.fromClass(
   },
 );
 
+// A popup that scrolls must take the mouse (so it can be scrolled and the hover stays on it); one that does not
+// must let clicks through. This depends on the popup's final height, so it is re-checked after every resize.
+function syncScrollable(wrap: HTMLElement, dom: HTMLElement): void {
+  wrap.classList.toggle("cm-codeHintScrollable", dom.scrollHeight > dom.clientHeight + 1);
+}
+
 function applyBelowCursor(bottom: number | null, wrap: HTMLElement, dom: HTMLElement): void {
-  if (bottom === null) return;
-  const top = bottom + 6;
-  const room = window.innerHeight - top - 12;
-  // Too little room under the cursor: leave the hint where the editor put it rather than squash it.
-  if (room < 120) return;
-  wrap.style.top = `${top}px`;
-  dom.style.maxHeight = `${Math.min(room, window.innerHeight * 0.4)}px`;
+  if (bottom !== null) {
+    const top = bottom + 6;
+    const room = window.innerHeight - top - 12;
+    // Too little room under the cursor: leave the hint where the editor put it rather than squash it.
+    if (room >= 120) {
+      wrap.style.top = `${top}px`;
+      dom.style.maxHeight = `${Math.min(room, window.innerHeight * 0.4)}px`;
+    }
+  }
+  syncScrollable(wrap, dom);
 }
 
 function placeBelowCursor(view: EditorView, dom: HTMLElement): void {
@@ -308,7 +339,16 @@ export function codeHints(hints: CodeHint[]) {
   // so students can click and select freely.
   let suppressedKey: string | null = null;
   let lastKey: string | null = null;
+  // The popup sits below the line being edited, which can be far from the hovered word. On the way to it the mouse
+  // crosses lines that have no hint, and the popup would close under the mouse. So the open popup is remembered, and
+  // while the mouse is between the hovered spot and the popup it is kept open.
+  let mouse = { x: 0, y: 0 };
+  let open: { key: string; result: Tooltip; dom: HTMLElement; x: number; y: number } | null = null;
   const clicks = EditorView.domEventHandlers({
+    mousemove: (event) => {
+      mouse = { x: event.clientX, y: event.clientY };
+      return false;
+    },
     mousedown: (_event, view) => {
       suppressedKey = lastKey;
       view.dispatch({ effects: closeHoverTooltips });
@@ -385,33 +425,41 @@ export function codeHints(hints: CodeHint[]) {
     // hint), so moving down a function swaps to the loop or block under the mouse.
     const key = token ? `t${token.from}` : `l${line.number}`;
     lastKey = hit ? key : null;
+    if (open && !open.dom.isConnected) open = null;
+    if (open && (!hit || key === suppressedKey)) {
+      // Between the hovered spot and the popup (and a little to each side): keep the popup open.
+      const rect = open.dom.getBoundingClientRect();
+      const inBand =
+        mouse.y >= Math.min(open.y, rect.top) - 4 &&
+        mouse.y <= Math.max(open.y, rect.bottom) + 4 &&
+        mouse.x >= Math.min(open.x, rect.left) - 24 &&
+        mouse.x <= Math.max(open.x, rect.right) + 24;
+      if (!hit && inBand) return open.result;
+    }
     if (!hit || key === suppressedKey) return null;
+    if (open?.key === key) return open.result;
     suppressedKey = null;
-    return {
+    const result: Tooltip = {
       pos: token ? token.from : line.from,
       end: token ? token.to : line.to,
       above: true,
       create: (tooltipView) => {
         const dom = buildHintDom(!token && block ? `This ${block.label}` : undefined, hit.text);
-        // The box only has its final size once the popup is placed, so check again then.
-        const markScrollable = () => {
-          const wrap = dom.parentElement;
-          if (!wrap) return;
-          wrap.classList.toggle("cm-codeHintScrollable", dom.scrollHeight > dom.clientHeight + 1);
-        };
+        open = { key, result, dom, x: mouse.x, y: mouse.y };
         return {
           dom,
           mount: () => {
-            dom.parentElement?.classList.add("cm-codeHintWrap");
-            markScrollable();
+            const wrap = dom.parentElement;
+            if (!wrap) return;
+            wrap.classList.add("cm-codeHintWrap");
+            syncScrollable(wrap, dom);
           },
-          positioned: () => {
-            markScrollable();
-            placeBelowCursor(tooltipView, dom);
-          },
+          // The box only has its final size once it is placed and shrunk to fit, so check after that.
+          positioned: () => placeBelowCursor(tooltipView, dom),
         };
       },
     };
+    return result;
   });
 
   const theme = EditorView.baseTheme({

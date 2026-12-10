@@ -45,7 +45,7 @@ export const lab17Hints: { match: string; hints: CodeHint[] }[] = [
           "**8)** Otherwise add `message` to `kept` and add `cost` to `used`.\n" +
           "**9)** After the loop, call `kept.reverse()` and return `system + kept`.\n" +
           "Do not change the list you were given.\n" +
-          "**Check:** with a system message of 5 tokens and a budget of 12, a newest message of 6 tokens fits (5 + 6 = 11). An older message of 3 tokens does not (11 + 3 = 14).",
+          "**Check:** with the test history and a budget of 12, the system message costs 5, so `used` starts at 5. The newest message costs 5 and fits (5 + 5 = 10). The reply before it costs 9 and does not fit (10 + 9 = 19 is over 12), so you `break`. You keep the system message and the last user message.",
       },
       {
         code: "history = [",
