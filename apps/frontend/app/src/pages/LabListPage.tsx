@@ -27,6 +27,8 @@ interface ScoreApiResult {
   labs: { lab_id: number; earned: number; possible: number; percent: number }[];
 }
 
+const UNLOCK_PERCENT = 60;
+
 export function LabListPage() {
   const navigate = useNavigate();
   const [progressById, setProgressById] = useState<Record<number, LabApiResult["progress"]>>({});
@@ -76,7 +78,10 @@ export function LabListPage() {
     setSearchParams(w === 1 ? {} : { week: String(w) });
   }
 
-  const firstOpen = weekLabs.find((l) => l.hasContent && !doneIds.has(l.id));
+  // A lesson counts as cleared once it is done or at least 60% complete; that opens the next one.
+  const pctOf = (id: number) => score?.labs.find((l) => l.lab_id === id)?.percent ?? 0;
+  const cleared = (id: number) => doneIds.has(id) || pctOf(id) >= UNLOCK_PERCENT;
+  const firstOpen = weekLabs.find((l) => l.hasContent && !cleared(l.id));
   const doneCount = weekLabs.filter((l) => doneIds.has(l.id)).length;
   const OFFSETS = [-60, 40, -20, 55];
 
@@ -136,14 +141,14 @@ export function LabListPage() {
         <VStack spacing={5} pb={16} pt={14} aria-label="Lesson path">
           {weekLabs.map((lab, i) => {
             const done = doneIds.has(lab.id);
-            const pct = score?.labs.find((l) => l.lab_id === lab.id)?.percent ?? 0;
+            const pct = pctOf(lab.id);
             // Only the next lesson is open; lessons you have not started yet stay locked until you get there.
             const started = pct > 0 || (progressById[lab.id]?.started ?? false);
             const comingSoon = !lab.hasContent;
             const waiting = !comingSoon && !done && !started && lab.id !== firstOpen?.id;
             // A jump skips every unfinished lesson before this one, so it needs a test for each (3 at most).
             const skipping = waiting
-              ? weekLabs.slice(0, i).filter((l) => l.hasContent && !doneIds.has(l.id))
+              ? weekLabs.slice(0, i).filter((l) => l.hasContent && !cleared(l.id))
               : [];
             const canJump = waiting && skipping.length > 0 && skipping.length <= MAX_JUMP_LABS;
             // Every test already passed: no need to sit it again, just confirm the jump.
