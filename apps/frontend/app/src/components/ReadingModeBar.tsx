@@ -66,10 +66,10 @@ export function ReadingPlayButton() {
   // Reading one part: that part's button is in charge. Reading the whole page: the button of the part the
   // reveal is in right now follows the floating bar (Pause / Resume), so the two stay in step.
   const own = part();
-  const mine =
-    mode.active &&
-    !!own &&
-    (mode.scope ? mode.scope === own : mode.current?.closest("[data-reading-part]") === own);
+  // Whichever part the reveal is in right now owns the Pause button, even while a bigger part (a whole
+  // exercise page) is being read, so the buttons on the page always agree with each other and the floating bar.
+  const here = mode.current?.closest("[data-reading-part]") ?? null;
+  const mine = mode.active && !!own && (here ? here === own : mode.scope === own);
   const done = mine && mode.progress >= 100;
   const playing = mine && !mode.paused && !done;
   const label = playing ? "Pause" : mine && mode.paused ? "Resume" : "Play";

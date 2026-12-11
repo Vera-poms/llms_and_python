@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import type { Brief } from "../../lib/labBrief";
 import { Markdown } from "../Markdown";
+import { RevealWords } from "../prose";
 import { ReadingPlayButton } from "../ReadingModeBar";
 
 // Card chrome shared by the lab page: 2px border, round corners, dark card background.
@@ -37,7 +38,7 @@ function Tag({ children, soft = false }: { children: React.ReactNode; soft?: boo
       color={soft ? "muted-text" : "white"}
       borderWidth={soft ? "2px" : 0}
     >
-      {children}
+      <RevealWords>{children}</RevealWords>
     </Badge>
   );
 }
@@ -100,12 +101,12 @@ function Mission({ labId, kind, title, tasks, note }: { labId: number; kind: str
     <CardPart
       title={
         <Heading as="h3" size="sm">
-          {title}
+          <RevealWords>{title}</RevealWords>
         </Heading>
       }
       aside={
         <Text fontSize="sm" color="muted-text" fontWeight="800" whiteSpace="nowrap">
-          {count} of {tasks.length} done
+          <RevealWords>{`${count} of ${tasks.length} done`}</RevealWords>
         </Text>
       }
     >
@@ -162,14 +163,13 @@ export function BriefCards({ brief, labId, points }: { brief: Brief; labId: numb
     <VStack align="stretch" spacing={4} data-reading-part="">
       <Box>
         <Text color="red.500" textTransform="uppercase" letterSpacing="0.08em" fontSize="xs" fontWeight="900">
-          {brief.kind === "project" ? "Project" : "Exercise"}
-          {points ? ` · ${points} XP` : ""}
+          <RevealWords>{`${brief.kind === "project" ? "Project" : "Exercise"}${points ? ` · ${points} XP` : ""}`}</RevealWords>
         </Text>
         {/* Same as the reading sections: the Play button sits in front of the title, on the same row. */}
         <HStack spacing={3} mt={1} align="center">
           <ReadingPlayButton />
           <Heading as="h2" size="lg" letterSpacing="-0.01em" minW={0}>
-            {brief.kind === "project" ? brief.title.replace(/^Project:\s*/i, "") : "Exercise"}
+            <RevealWords>{brief.kind === "project" ? brief.title.replace(/^Project:\s*/i, "") : "Exercise"}</RevealWords>
           </Heading>
         </HStack>
       </Box>
@@ -190,7 +190,7 @@ export function BriefCards({ brief, labId, points }: { brief: Brief; labId: numb
         <CardPart
           title={
             <Heading as="h3" size="sm">
-              What you start with
+              <RevealWords>What you start with</RevealWords>
             </Heading>
           }
         >

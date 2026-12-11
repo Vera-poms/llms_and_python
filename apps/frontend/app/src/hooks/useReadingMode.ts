@@ -163,8 +163,16 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     jumpRef.current = null;
     // A sidebar click turned the page: carry on from the section that was clicked. Otherwise start at the top.
     if (!(pending && applyJump(pending))) {
-      if (scope) scope.scrollIntoView({ block: "start", behavior: "instant" });
-      else if (pageTurn === 0) root.scrollIntoView({ block: "start" });
+      // Start where the reader is: everything above the top of the screen stays visible and the reveal begins at
+      // the first word on screen. The page does not jump. (A new page of a paged reading starts from its top.)
+      if (!scope && pageTurn === 0) {
+        const items = itemsRef.current;
+        let from = items.findIndex((item) => item.getBoundingClientRect().bottom > 0);
+        if (from < 0) from = items.length;
+        items.forEach((item, i) => i < from && item.setAttribute("data-seen", ""));
+        indexRef.current = from;
+        setProgress(items.length ? Math.round((from / items.length) * 100) : 0);
+      }
       timerRef.current = window.setTimeout(tick, 300);
     }
 
