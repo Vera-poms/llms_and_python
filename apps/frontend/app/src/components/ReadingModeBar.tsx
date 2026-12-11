@@ -225,7 +225,9 @@ export function ReadingModeBar({ mode }: { mode: ReadingMode }) {
     <Box
       ref={barRef}
       position="fixed"
-      bottom={{ base: 3, md: 6 }}
+      bottom={{ base: "84px", md: "96px" }}
+      maxH="calc(100vh - 100px)"
+      overflowY="auto"
       left="50%"
       transform={`translate(calc(-50% + ${offset.x}px), ${offset.y}px)`}
       zIndex="overlay"
@@ -286,14 +288,14 @@ export function ReadingModeBar({ mode }: { mode: ReadingMode }) {
           <Button size="sm" variant="outline" onClick={() => mode.restart()}>
             Restart
           </Button>
-          {!mode.following && !done && (
-            <Button size="sm" variant="outline" onClick={mode.follow}>
-              Follow
+          {!done && (
+            <Button size="sm" variant={mode.following ? "solid" : "outline"} colorScheme={mode.following ? "red" : undefined} onClick={mode.follow} aria-pressed={mode.following}>
+              {mode.following ? "Following" : "Follow"}
             </Button>
           )}
         </HStack>
 
-        <HStack spacing={3} flex="1" minW="200px">
+        <HStack spacing={3} flex={{ base: "1 1 100%", md: "1" }} minW={{ base: 0, md: "200px" }} order={{ base: 3, md: 0 }}>
           <Text fontSize="xs" whiteSpace="nowrap">
             Speed
           </Text>

@@ -41,7 +41,7 @@ export interface ReadingMode {
 export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?: RefObject<HTMLElement>): ReadingMode {
   const [active, setActive] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [following, setFollowing] = useState(true);
+  const [following, setFollowing] = useState(false);
   const [speed, setSpeedState] = useState(loadSpeed);
   const [progress, setProgress] = useState(0);
   // Set when a part's own play button started the mode: only that part is revealed, the rest stays visible.
@@ -54,7 +54,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
 
   const speedRef = useRef(speed);
   const pausedRef = useRef(false);
-  const followingRef = useRef(true);
+  const followingRef = useRef(false);
   const itemsRef = useRef<HTMLElement[]>([]);
   const indexRef = useRef(0);
   const timerRef = useRef<number | undefined>(undefined);
@@ -107,11 +107,11 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     setProgress(Math.round((indexRef.current / items.length) * 100));
 
     if (followingRef.current) {
-      // Keep the word being revealed at a steady height: each time it drops below the 60% line, the page moves
-      // by exactly that much (about one line), instantly. No big jumps and no animated scrolling to fight the reveal.
+      // Keep the word being read at a steady height: each time it drops below the 60% line, the page glides
+      // down by that much (about one line) instead of jumping.
       const rect = el.getBoundingClientRect();
       const line = window.innerHeight * 0.6;
-      if (rect.bottom > line) window.scrollBy({ top: rect.bottom - line, behavior: "instant" });
+      if (rect.bottom > line) window.scrollBy({ top: rect.bottom - line, behavior: "smooth" });
     }
     // A code box or exercise takes a little longer than a word, so the reader can take it in.
     const words = el.hasAttribute("data-reveal-block") ? 4 : 1;
@@ -132,8 +132,6 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     indexRef.current = at;
     setCurrent(items[at - 1] ?? null);
     setProgress(items.length ? Math.round((at / items.length) * 100) : 100);
-    followingRef.current = true;
-    setFollowing(true);
     clearTimer();
     if (!pausedRef.current) timerRef.current = window.setTimeout(tick, 200);
     return true;
@@ -143,9 +141,9 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     scopeRef.current = part;
     setScope(part);
     pausedRef.current = false;
-    followingRef.current = true;
+    followingRef.current = false;
     setPaused(false);
-    setFollowing(true);
+    setFollowing(false);
     setProgress(0);
     setControlsOpen(true);
     setActive(true);
@@ -189,6 +187,13 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     };
   }, [active, scope, readingRef, notebookRef, collect, tick, pageTurn, applyJump]);
 
+  // Highlights the word (or code box) being read: only that element carries data-current.
+  useEffect(() => {
+    if (!active || !following || !current) return;
+    current.setAttribute("data-current", "");
+    return () => current.removeAttribute("data-current");
+  }, [active, following, current]);
+
   // Clicking a section in the sidebar while reading mode is on skips the reveal to that section.
   useEffect(() => {
     if (!active) return;
@@ -229,9 +234,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
 
   const resume = useCallback(() => {
     pausedRef.current = false;
-    followingRef.current = true;
     setPaused(false);
-    setFollowing(true);
     if (timerRef.current === undefined) timerRef.current = window.setTimeout(tick, 0);
   }, [tick]);
 
@@ -245,16 +248,20 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     indexRef.current = from;
     setCurrent(items[from - 1] ?? null);
     pausedRef.current = false;
-    followingRef.current = true;
     setPaused(false);
-    setFollowing(true);
     setProgress(items.length ? Math.round((from / items.length) * 100) : 0);
     clearTimer();
-    items[from]?.scrollIntoView({ block: "center" });
+    if (followingRef.current) items[from]?.scrollIntoView({ block: "center" });
     timerRef.current = window.setTimeout(tick, 300);
   }, [tick]);
 
+  // The Follow button: turns following on (scroll along and highlight the word being read) or off again.
   const follow = useCallback(() => {
+    if (followingRef.current) {
+      followingRef.current = false;
+      setFollowing(false);
+      return;
+    }
     followingRef.current = true;
     setFollowing(true);
     const el = itemsRef.current[Math.max(0, indexRef.current - 1)];

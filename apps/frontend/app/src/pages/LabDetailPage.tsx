@@ -1,4 +1,4 @@
-import { Alert, AlertIcon, Box, Button, Text, VStack } from "@chakra-ui/react";
+import { Alert, AlertIcon, Box, Button, HStack, Text, VStack } from "@chakra-ui/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -86,16 +86,29 @@ const READINGS: Record<number, () => JSX.Element> = {
 // Labs whose reading and notebook are shown one page at a time (Previous / Next). The others still scroll.
 const PAGED_LABS = new Set(Object.keys(READINGS).map(Number));
 
-// Reading mode: words (and code boxes) stay invisible until the reveal reaches them. The mode is marked on
-// the whole reading / notebook, or on one reading part when that part's play button started it.
+// Reading mode: the text stays visible and the word (or code box) being read is highlighted. The mode is
+// marked on the whole reading / notebook, or on one reading part when that part's play button started it.
 const inMode = (sel: string) => `&[data-reading-mode] ${sel}, & [data-reading-mode] ${sel}`;
+// Highlight colour: dark red in light mode, light red in dark mode.
 const revealStyles = {
-  [inMode("[data-w]")]: { transition: "opacity 0.4s ease" },
+  "--read-hl": "#9b1c1c",
+  "--read-hl-text": "#ffffff",
+  _dark: { "--read-hl": "#fca5a5", "--read-hl-text": "#450a0a" },
+  [inMode("[data-w]")]: { transition: "opacity 0.4s ease, background-color 0.4s ease, color 0.4s ease", borderRadius: "3px" },
   [inMode("[data-w]:not([data-seen])")]: { opacity: 0 },
   [inMode("[data-reveal-block]")]: { transition: "opacity 0.6s ease" },
   [inMode("[data-reveal-block]:not([data-seen])")]: { opacity: 0, pointerEvents: "none" },
+  [inMode("[data-w][data-current]")]: {
+    backgroundColor: "var(--read-hl)",
+    color: "var(--read-hl-text)",
+    boxShadow: "0 0 0 2px var(--read-hl)",
+  },
+  [inMode("[data-reveal-block][data-current]")]: {
+    outline: "2px solid var(--read-hl)",
+    outlineOffset: "2px",
+  },
   "@media (prefers-reduced-motion: reduce)": {
-    [`${inMode("[data-w]")}, ${inMode("[data-reveal-block]")}`]: { transition: "none" },
+    [inMode("[data-w]")]: { transition: "none" },
   },
 };
 
@@ -212,18 +225,20 @@ export function LabDetailPage() {
           {bookmark.found && !resumeDismissed && (
             <Alert status="info" borderRadius="md" flexWrap="wrap" gap={2}>
               <AlertIcon />
-              <Text flex="1" minW={0}>
+              <Text flex={{ base: "1 1 calc(100% - 40px)", md: "1" }} minW={0} overflowWrap="anywhere">
                 {bookmark.kind === "text" ? "You bookmarked the words" : "You left off at"} &ldquo;{bookmark.label}&rdquo;.
               </Text>
-              <Button size="sm" onClick={bookmark.goTo}>
-                Continue reading
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setResumeDismissed(true)}>
-                Dismiss
-              </Button>
-              <Button size="sm" variant="ghost" colorScheme="red" onClick={bookmark.clear}>
-                Remove bookmark
-              </Button>
+              <HStack spacing={2} flexWrap="wrap" w={{ base: "full", md: "auto" }} pl={{ base: 9, md: 0 }}>
+                <Button size="sm" onClick={bookmark.goTo}>
+                  Continue reading
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setResumeDismissed(true)}>
+                  Dismiss
+                </Button>
+                <Button size="sm" variant="ghost" colorScheme="red" onClick={bookmark.clear}>
+                  Remove bookmark
+                </Button>
+              </HStack>
             </Alert>
           )}
           {lessonAndNotebook}

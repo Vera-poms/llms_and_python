@@ -38,6 +38,12 @@ export function wrapWords(children: ReactNode): ReactNode {
     if (isValidElement<{ children?: ReactNode }>(child) && child.props.children != null) {
       const hostTag = typeof child.type === "string" && HOST_WRAPPERS.has(child.type);
       if (hostTag || child.type === ChakraLink || child.type === Fragment) return cloneElement(child, undefined, wrapWords(child.props.children));
+      // Any other text-bearing element (a key cap, a badge...) is revealed as one unit, so no text is left showing.
+      // Code spans already carry their own data-w.
+      const existing = (child.props as Record<string, unknown>)["data-w"];
+      if (existing === undefined && child.type !== ChakraCode && child.type !== Code) {
+        return cloneElement(child as React.ReactElement<Record<string, unknown>>, { "data-w": "" });
+      }
     }
     return child;
   });

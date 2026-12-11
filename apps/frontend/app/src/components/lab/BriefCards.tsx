@@ -58,9 +58,9 @@ function CardPart({ title, aside, accent = false, children }: { title: React.Rea
   const [open, setOpen] = useState(true);
   return (
     <LabCard accent={accent} data-reading-part="">
-      <HStack spacing={3} mb={open ? 3 : 0}>
+      <HStack spacing={3} mb={open ? 3 : 0} flexWrap="wrap" rowGap={2}>
         <ReadingPlayButton />
-        <Box minW={0} flex="1">
+        <Box minW={{ base: "140px", md: 0 }} flex="1 1 140px">
           {title}
         </Box>
         {aside}
