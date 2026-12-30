@@ -12,7 +12,7 @@ import {
   Text,
   VStack,
 } from "@chakra-ui/react";
-import { Play } from "lucide-react";
+import { ChevronDown, ChevronRight, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
@@ -111,8 +111,25 @@ function PagePreview({ html, fileName }: { html: string; fileName?: string }) {
 }
 
 export function CellOutput({ result }: { result: RunResult }) {
+  // Remembers which result was hidden, not just "hidden", so running the cell again shows the new output.
+  const [hiddenResult, setHiddenResult] = useState<RunResult | null>(null);
+  const open = hiddenResult !== result;
+
+  if (result.outputs.length === 0) return null;
+
   return (
-    <VStack align="stretch" spacing={2} mt={2}>
+    <Box mt={2} minW={0}>
+      <Button
+        size="xs"
+        variant="ghost"
+        leftIcon={open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+        onClick={() => setHiddenResult(open ? result : null)}
+        aria-expanded={open}
+      >
+        Output
+      </Button>
+      {/* Hidden rather than removed, so a page preview or Streamlit app does not restart when reopened. */}
+      <VStack align="stretch" spacing={2} mt={1} display={open ? "flex" : "none"}>
       {result.outputs.map((output, i) => {
         if (output.type === "image") {
           return <img key={i} src={`data:image/png;base64,${output.data}`} alt="plot output" style={{ maxWidth: "100%" }} />;
@@ -156,7 +173,8 @@ export function CellOutput({ result }: { result: RunResult }) {
           </Code>
         );
       })}
-    </VStack>
+      </VStack>
+    </Box>
   );
 }
 
