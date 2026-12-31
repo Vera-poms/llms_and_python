@@ -6,7 +6,9 @@ the course solutions out of reach and bounds the resources a kernel can use:
 * the kernel gets a scrubbed environment (no DATABASE_URL, SECRET_KEY, API keys, ...);
 * when the server runs as root (the production container) each kernel drops to its own unprivileged
   uid, so it cannot read /app or /course (root-only), the server's /proc entries, or the files and
-  processes of other kernels. Otherwise (local dev as a normal user) the server instead marks itself
+  processes of other kernels. Signals to a kernel are sent from a helper running as that uid,
+  because some hosts (Render) take CAP_KILL away from root. Otherwise (local dev as a normal user)
+  the server instead marks itself
   non-dumpable so a kernel cannot read /proc/<server pid>/environ;
 * each kernel runs in its own throwaway working directory (so `plt.savefig("x.png")` works);
 * kernels are capped in number, one per user, reaped when idle, and every cell has a hard timeout.
@@ -17,10 +19,13 @@ so run exactly one worker/instance.
 
 import ast
 import ctypes
+import logging
 import os
 import queue
 import re
 import shutil
+import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -34,8 +39,11 @@ except ImportError:  # Windows (local dev only)
 
 from jupyter_client import KernelManager
 
-# Each live kernel with numpy/matplotlib loaded holds ~100-150 MB; two fit beside the server in 512 MB.
-MAX_KERNELS = int(os.getenv("KERNEL_MAX", "2"))
+logger = logging.getLogger(__name__)
+
+# Measured: the server holds ~115 MB and each kernel ~50 MB, or ~85 MB with numpy and matplotlib loaded.
+# Three fit in 512 MB with room for student data; four would leave too little.
+MAX_KERNELS = int(os.getenv("KERNEL_MAX", "3"))
 IDLE_SECONDS = int(os.getenv("KERNEL_IDLE_SECONDS", "300"))
 CELL_TIMEOUT = int(os.getenv("KERNEL_CELL_TIMEOUT", "60"))
 MAX_OUTPUT_CHARS = int(os.getenv("KERNEL_MAX_OUTPUT_CHARS", "100000"))
@@ -116,6 +124,40 @@ def _drop_privileges_fn(uid: int, manager: KernelManager):
         os.setuid(uid)
 
     return drop
+
+
+# Runs as the kernel's uid. A target that has already exited is not an error.
+_KILL_SCRIPT = """
+import os, sys
+try:
+    os.kill(int(sys.argv[1]), int(sys.argv[2]))
+except ProcessLookupError:
+    pass
+"""
+
+
+def _kill_as(uid: int, target: int, signum: int) -> None:
+    """os.kill(target, signum), sent as `uid` so that it works without CAP_KILL."""
+    subprocess.run(
+        [sys.executable, "-I", "-S", "-c", _KILL_SCRIPT, str(target), str(signum)],
+        user=uid, group=uid, extra_groups=[], check=True, timeout=10,
+    )
+
+
+def _signal_as_owner(uid: int, manager: KernelManager) -> None:
+    """Route every signal jupyter_client sends this kernel (interrupt, terminate, kill) through `_kill_as`."""
+    provisioner = manager.provisioner
+
+    async def send_signal(signum: int) -> None:
+        if provisioner.process is None:
+            return
+        if signum == signal.SIGKILL:
+            # -1 means every process this uid owns, including any the student's code started.
+            _kill_as(uid, -1, signum)
+        else:
+            _kill_as(uid, -provisioner.pgid, signum)  # negative: the kernel's process group
+
+    provisioner.send_signal = send_signal
 
 
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
@@ -212,6 +254,8 @@ class KernelSession:
                 # child chowns it to the kernel's uid just before exec so no other kernel can read it.
                 launch_args["preexec_fn"] = _drop_privileges_fn(uid, self.manager)
             self.manager.start_kernel(cwd=str(self.workdir), env=_kernel_env(self.workdir), **launch_args)
+            if _DROP_PRIVILEGES:
+                _signal_as_owner(uid, self.manager)
             self.client = self.manager.client()
             self.client.start_channels()
             self.client.wait_for_ready(timeout=60)
@@ -252,7 +296,10 @@ class KernelSession:
                         "ok": False,
                     }
                 interrupted = True
-                self.manager.interrupt_kernel()
+                try:
+                    self.manager.interrupt_kernel()
+                except Exception:
+                    logger.exception("Could not interrupt the kernel in slot %d", self.slot)
                 deadline = time.monotonic() + 5
                 ok = False
                 outputs.append(_error_output("TimeoutError", f"Cell stopped after {CELL_TIMEOUT}s."))
@@ -316,7 +363,8 @@ class KernelSession:
         try:
             self.manager.shutdown_kernel(now=True)
         except Exception:
-            pass
+            # A kernel that survives this keeps using memory, so it must show up in the logs.
+            logger.exception("Could not shut down the kernel in slot %d", self.slot)
         shutil.rmtree(self.workdir, ignore_errors=True)
 
 
