@@ -6,9 +6,10 @@ import { useAuth } from "../context/AuthContext";
 import { useCodeDraft } from "../hooks/useCodeDraft";
 import { CodeEditor } from "./CodeEditor";
 import { DraftStatus } from "./DraftStatus";
-import { HintButton } from "./HintButton";
+import { CellResults } from "./CellResults";
+import { HintButton, useHints } from "./HintButton";
 import { emphasizeNumbers } from "./prose";
-import { CellOutput, RunResult, runWithCheck } from "./NotebookRunner";
+import { RunResult, runWithCheck } from "./NotebookRunner";
 
 function actualStdout(result: RunResult): string {
   return result.outputs
@@ -66,6 +67,7 @@ export function PracticeCell({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const draft = useCodeDraft(labId, cellId, source);
+  const tutor = useHints(labId, cellId, () => source, () => (result ? actualStdout(result) : ""));
 
   useEffect(() => {
     const hadDraft = readDraft(userId, labId, cellId) !== null;
@@ -186,7 +188,7 @@ export function PracticeCell({
           </Button>
           <DraftStatus status={draft.status} />
         </HStack>
-        {result && <CellOutput result={result} />}
+        <CellResults result={result} hints={tutor} />
         {checkStatus === "skipped" && (
           <Alert status="info" borderRadius="md" py={2}>
             <AlertIcon />
@@ -228,14 +230,7 @@ export function PracticeCell({
             {errorMessage}
           </Alert>
         )}
-        {withHint && (
-          <HintButton
-            labId={labId}
-            cellId={cellId}
-            getSource={() => source}
-            getOutput={() => (result ? actualStdout(result) : "")}
-          />
-        )}
+        {withHint && <HintButton hints={tutor} />}
         <Text fontSize="xs" color="gray.500">
           Worth 5 points.
         </Text>

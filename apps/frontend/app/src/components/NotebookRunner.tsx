@@ -12,7 +12,7 @@ import {
   Text,
   VStack,
 } from "@chakra-ui/react";
-import { ChevronDown, ChevronRight, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
@@ -23,7 +23,9 @@ import { editorHintsFor } from "./exerciseHints";
 import { HintLegend } from "./HintLegend";
 import { DraftStatus } from "./DraftStatus";
 import { emphasizeNumbers } from "./prose";
-import { HintButton } from "./HintButton";
+import { CellResults } from "./CellResults";
+import { CollapseToggle } from "./CollapseToggle";
+import { HintButton, useHints } from "./HintButton";
 import { BriefCards, Takeaway } from "./lab/BriefCards";
 import { parseBrief } from "../lib/labBrief";
 import { useLabPages } from "./labPager";
@@ -119,15 +121,9 @@ export function CellOutput({ result }: { result: RunResult }) {
 
   return (
     <Box mt={2} minW={0}>
-      <Button
-        size="xs"
-        variant="ghost"
-        leftIcon={open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
-        onClick={() => setHiddenResult(open ? result : null)}
-        aria-expanded={open}
-      >
+      <CollapseToggle open={open} onClick={() => setHiddenResult(open ? result : null)}>
         Output
-      </Button>
+      </CollapseToggle>
       {/* Hidden rather than removed, so a page preview or Streamlit app does not restart when reopened. */}
       <VStack align="stretch" spacing={2} mt={1} display={open ? "flex" : "none"}>
       {result.outputs.map((output, i) => {
@@ -322,6 +318,7 @@ function GradedCell({
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const draft = useCodeDraft(labId, gradedId, source);
+  const tutor = useHints(labId, gradedId, () => source, () => (result ? stdoutOf(result) : ""));
 
   function edit(next: string) {
     draft.markEdited();
@@ -430,7 +427,7 @@ function GradedCell({
       <VStack align="stretch" spacing={3} p={{ base: 3, md: 4 }}>
         <HintLegend hints={hints} />
         <CodeEditor value={source} onChange={edit} onRun={run} onSubmit={submitFromKeyboard} hints={hints} />
-        {result && <CellOutput result={result} />}
+        <CellResults result={result} hints={tutor} />
         {status === "skipped" && (
           <Alert status="info" borderRadius="md" py={2}>
             <AlertIcon />
@@ -470,12 +467,7 @@ function GradedCell({
         <Button size="sm" variant="outline" onClick={submit} isLoading={checking} isDisabled={running || !result || result.outputs.length === 0}>
           Submit
         </Button>
-        <HintButton
-          labId={labId}
-          cellId={gradedId}
-          getSource={() => source}
-          getOutput={() => (result ? stdoutOf(result) : "")}
-        />
+        <HintButton hints={tutor} />
         <RestartButton />
         <DraftStatus status={draft.status} />
       </CellFooter>
