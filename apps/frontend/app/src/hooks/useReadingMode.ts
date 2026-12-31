@@ -4,6 +4,11 @@ export const SPEED_PRESETS = { Slow: 120, Normal: 240, Fast: 400 } as const;
 export const MIN_WPM = 60;
 export const MAX_WPM = 600;
 const STORAGE_KEY = "reading-mode-wpm";
+export const SKIP_STEPS = [2, 4, 6, 8, 10] as const; // seconds the back / forward buttons can jump
+const SKIP_KEY = "reading-mode-skip";
+
+// A code box or exercise takes a little longer than a word, so the reader can take it in.
+const weightOf = (el: HTMLElement) => (el.hasAttribute("data-reveal-block") ? 4 : 1);
 
 function loadSpeed(): number {
   try {
@@ -13,6 +18,16 @@ function loadSpeed(): number {
     // storage can be blocked; fall back to the default
   }
   return SPEED_PRESETS.Normal;
+}
+
+function loadSkip(): number {
+  try {
+    const saved = Number(localStorage.getItem(SKIP_KEY));
+    if ((SKIP_STEPS as readonly number[]).includes(saved)) return saved;
+  } catch {
+    // storage can be blocked; fall back to the default
+  }
+  return SKIP_STEPS[1];
 }
 
 export interface ReadingMode {
@@ -31,6 +46,9 @@ export interface ReadingMode {
   resume: () => void;
   restart: (part?: HTMLElement | null) => void;
   follow: () => void;
+  skipSeconds: number; // how far one press of back / forward jumps
+  setSkipSeconds: (seconds: number) => void;
+  skip: (seconds: number) => void; // negative goes back
   setSpeed: (wpm: number) => void;
 }
 
@@ -52,6 +70,8 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
   // Bumped when a paged reading turns a page, so the reveal restarts on the new page.
   const [pageTurn, setPageTurn] = useState(0);
 
+  const [skipSeconds, setSkipState] = useState(loadSkip);
+
   const speedRef = useRef(speed);
   const pausedRef = useRef(false);
   const followingRef = useRef(false);
@@ -68,6 +88,15 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
       localStorage.setItem(STORAGE_KEY, String(clamped));
     } catch {
       // ignore: the speed just won't be remembered
+    }
+  }, []);
+
+  const setSkipSeconds = useCallback((seconds: number) => {
+    setSkipState(seconds);
+    try {
+      localStorage.setItem(SKIP_KEY, String(seconds));
+    } catch {
+      // ignore: the choice just won't be remembered
     }
   }, []);
 
@@ -113,9 +142,7 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
       const line = window.innerHeight * 0.6;
       if (rect.bottom > line) window.scrollBy({ top: rect.bottom - line, behavior: "smooth" });
     }
-    // A code box or exercise takes a little longer than a word, so the reader can take it in.
-    const words = el.hasAttribute("data-reveal-block") ? 4 : 1;
-    timerRef.current = window.setTimeout(tick, (60000 / speedRef.current) * words);
+    timerRef.current = window.setTimeout(tick, (60000 / speedRef.current) * weightOf(el));
   }, []);
 
   // Skip the reveal to the section with this id: everything before it is shown at once, and the reveal
@@ -263,6 +290,24 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     timerRef.current = window.setTimeout(tick, 300);
   }, [tick]);
 
+  // Back / forward: moves the reveal by the time it would take to read at the current speed. Playing or
+  // paused stays as it was.
+  const skip = useCallback((seconds: number) => {
+    const items = itemsRef.current;
+    if (!items.length) return;
+    let words = (Math.abs(seconds) * speedRef.current) / 60;
+    let at = indexRef.current;
+    if (seconds > 0) while (at < items.length && words > 0) words -= weightOf(items[at++]);
+    else while (at > 0 && words > 0) words -= weightOf(items[--at]);
+    items.forEach((item, i) => (i < at ? item.setAttribute("data-seen", "") : item.removeAttribute("data-seen")));
+    indexRef.current = at;
+    setCurrent(items[at - 1] ?? null);
+    setProgress(Math.round((at / items.length) * 100));
+    clearTimer();
+    if (followingRef.current) items[Math.max(0, at - 1)].scrollIntoView({ block: "center" });
+    if (!pausedRef.current) timerRef.current = window.setTimeout(tick, 200);
+  }, [tick]);
+
   // The Follow button: turns following on (scroll along and highlight the word being read) or off again.
   const follow = useCallback(() => {
     if (followingRef.current) {
@@ -276,5 +321,5 @@ export function useReadingMode(readingRef: RefObject<HTMLElement>, notebookRef?:
     el?.scrollIntoView({ block: "center", behavior: "instant" });
   }, []);
 
-  return { active, paused, following, speed, progress, scope, current, controlsOpen, setControlsOpen, start, stop, pause, resume, restart, follow, setSpeed };
+  return { active, paused, following, speed, progress, scope, current, controlsOpen, setControlsOpen, start, stop, pause, resume, restart, follow, skipSeconds, setSkipSeconds, skip, setSpeed };
 }

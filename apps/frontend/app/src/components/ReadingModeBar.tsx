@@ -5,6 +5,7 @@ import {
   HStack,
   IconButton,
   Progress,
+  Select,
   Slider,
   SliderFilledTrack,
   SliderThumb,
@@ -13,26 +14,42 @@ import {
   Tooltip,
   useColorModeValue,
 } from "@chakra-ui/react";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-import { MAX_WPM, MIN_WPM, ReadingMode, SPEED_PRESETS } from "../hooks/useReadingMode";
+import { MAX_WPM, MIN_WPM, ReadingMode, SKIP_STEPS, SPEED_PRESETS } from "../hooks/useReadingMode";
 
 // The lab page's reading mode, so a play button inside the reading can drive it.
 export const ReadingControlsContext = createContext<ReadingMode | null>(null);
 
-function PlayIcon() {
+function PlayIcon({ size = 10 }: { size?: number }) {
   return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+    <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden="true" focusable="false">
       <path d="M2 1 L9 5 L2 9 Z" fill="currentColor" />
     </svg>
   );
 }
 
-function PauseIcon() {
+function PauseIcon({ size = 10 }: { size?: number }) {
   return (
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+    <svg width={size} height={size} viewBox="0 0 10 10" aria-hidden="true" focusable="false">
       <rect x="1.5" y="1" width="2.5" height="8" fill="currentColor" />
       <rect x="6" y="1" width="2.5" height="8" fill="currentColor" />
+    </svg>
+  );
+}
+
+// Two triangles: forward, or back when flipped.
+function SkipIcon({ back }: { back?: boolean }) {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 14 14"
+      aria-hidden="true"
+      focusable="false"
+      style={{ transform: back ? "scaleX(-1)" : undefined }}
+    >
+      <path d="M1 3 L7 7 L1 11 Z M7 3 L13 7 L7 11 Z" fill="currentColor" />
     </svg>
   );
 }
@@ -131,6 +148,15 @@ function GripIcon() {
   );
 }
 
+// Diagonal lines in a corner: "you can resize this".
+function ResizeIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" focusable="false">
+      <path d="M1 9 L9 1 M5 9 L9 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 // The button that turns reading mode on, or brings the controls back after they were closed.
 export function ReadingModeButton({ mode }: { mode: ReadingMode }) {
   if (mode.active && mode.controlsOpen) return null;
@@ -149,12 +175,14 @@ export function ReadingModeButton({ mode }: { mode: ReadingMode }) {
 }
 
 const EDGE = 8; // the bar keeps at least this many pixels from the window's edges
-const KEY_STEP = 24; // pixels moved per arrow key press on the drag handle
+const KEY_STEP = 24; // pixels moved per arrow key press on the drag or resize handle
+const MIN_WIDTH = 260; // the narrowest the bar can be made
 
 type Offset = { x: number; y: number };
 
-// Floating controls while reading mode is on: play/pause, speed and "show all".
-// The reader can drag it anywhere by its handle (or move it with the arrow keys) and close it.
+// Floating controls while reading mode is on: back, play/pause, forward, restart, speed and "show all".
+// The reader can drag it anywhere by its handle (or move it with the arrow keys), make it wider or narrower
+// from its bottom right corner, and close it.
 export function ReadingModeBar({ mode }: { mode: ReadingMode }) {
   const bg = useColorModeValue("white", "gray.800");
   const muted = useColorModeValue("gray.500", "gray.400");
@@ -162,6 +190,29 @@ export function ReadingModeBar({ mode }: { mode: ReadingMode }) {
   // How far the bar has been moved from its home spot (bottom centre). Kept while the page is open.
   const [offset, setOffset] = useState<Offset>({ x: 0, y: 0 });
   const drag = useRef<{ pointerX: number; pointerY: number; from: Offset; rect: DOMRect } | null>(null);
+
+  // The width the reader chose; null is the normal width.
+  const [width, setWidth] = useState<number | null>(null);
+  const sizing = useRef<{ pointerX: number; from: Offset; rect: DOMRect } | null>(null);
+
+  // Sets the width to the starting width plus dx. The bar is centred, so it is also shifted by half the change
+  // to keep its left edge where it was.
+  const resizeBy = (from: Offset, rect: DOMRect, dx: number) => {
+    const max = window.innerWidth - EDGE - rect.left;
+    const next = Math.max(MIN_WIDTH, Math.min(max, rect.width + dx));
+    setWidth(next);
+    setOffset({ x: from.x + (next - rect.width) / 2, y: from.y });
+  };
+  const resetSize = () => {
+    setWidth(null);
+    setOffset({ x: 0, y: 0 });
+  };
+
+  // A narrower bar is taller. If that pushes its top off the screen, move it down.
+  useLayoutEffect(() => {
+    const rect = barRef.current?.getBoundingClientRect();
+    if (width !== null && rect && rect.top < EDGE) setOffset((o) => ({ x: o.x, y: o.y + EDGE - rect.top }));
+  }, [width]);
 
   // Moves the bar by (dx, dy) from `from`, but never past the window's edges.
   const moveBy = (from: Offset, rect: DOMRect, dx: number, dy: number) => {
@@ -221,114 +272,205 @@ export function ReadingModeBar({ mode }: { mode: ReadingMode }) {
     }
   };
 
+  const onResizeDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = barRef.current?.getBoundingClientRect();
+    if (!rect || e.button !== 0) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    sizing.current = { pointerX: e.clientX, from: offset, rect };
+  };
+  const onResizeMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = sizing.current;
+    if (s) resizeBy(s.from, s.rect, e.clientX - s.pointerX);
+  };
+  const onResizeUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    sizing.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+  const onResizeKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowLeft: -KEY_STEP, ArrowRight: KEY_STEP }[e.key];
+    const rect = barRef.current?.getBoundingClientRect();
+    if (e.key === "Home") {
+      e.preventDefault();
+      resetSize();
+    } else if (step && rect) {
+      e.preventDefault();
+      resizeBy(offset, rect, step);
+    }
+  };
+
+  const playLabel = mode.paused ? "Play" : "Pause";
+
   return (
     <Box
       ref={barRef}
       position="fixed"
       bottom={{ base: "84px", md: "96px" }}
-      maxH="calc(100vh - 100px)"
-      overflowY="auto"
       left="50%"
       transform={`translate(calc(-50% + ${offset.x}px), ${offset.y}px)`}
       zIndex="overlay"
-      w={{ base: "calc(100% - 24px)", md: "xl" }}
+      w={width === null ? { base: "calc(100% - 24px)", md: "xl" } : `${width}px`}
+      maxW="calc(100vw - 16px)"
       bg={bg}
       borderWidth="1px"
       borderRadius="xl"
       boxShadow="xl"
-      px={3}
-      pb={3}
-      pt={1}
       role="region"
       aria-label="Reading mode controls"
     >
-      <HStack justify="space-between" mb={1}>
-        <Box w="24px" />
-        <Tooltip label="Drag to move (or use the arrow keys)" openDelay={400}>
-          <Box
-            role="button"
-            tabIndex={0}
-            aria-label="Move the reading controls. Use the arrow keys, or Home to put them back."
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-            onKeyDown={onKeyDown}
-            onDoubleClick={() => setOffset({ x: 0, y: 0 })}
-            cursor="grab"
-            _active={{ cursor: "grabbing" }}
-            sx={{ touchAction: "none" }}
-            userSelect="none"
-            color={muted}
-            px={6}
-            py={1}
-            borderRadius="md"
-            _hover={{ color: "inherit" }}
-            _focusVisible={{ boxShadow: "outline", outline: "none" }}
-          >
-            <GripIcon />
+      <Box maxH="calc(100vh - 100px)" overflowY="auto" px={3} pb={4} pt={1}>
+        <HStack justify="space-between" mb={1}>
+          <Box w="24px" />
+          <Tooltip label="Drag to move (or use the arrow keys)" openDelay={400}>
+            <Box
+              role="button"
+              tabIndex={0}
+              aria-label="Move the reading controls. Use the arrow keys, or Home to put them back."
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+              onKeyDown={onKeyDown}
+              onDoubleClick={() => setOffset({ x: 0, y: 0 })}
+              cursor="grab"
+              _active={{ cursor: "grabbing" }}
+              sx={{ touchAction: "none" }}
+              userSelect="none"
+              color={muted}
+              px={6}
+              py={1}
+              borderRadius="md"
+              _hover={{ color: "inherit" }}
+              _focusVisible={{ boxShadow: "outline", outline: "none" }}
+            >
+              <GripIcon />
+            </Box>
+          </Tooltip>
+          <Tooltip label="Close the controls (reading keeps going)" openDelay={400}>
+            <IconButton
+              size="xs"
+              variant="ghost"
+              icon={<CloseIcon />}
+              onClick={() => mode.setControlsOpen(false)}
+              aria-label="Close the reading controls"
+            />
+          </Tooltip>
+        </HStack>
+        <Progress value={mode.progress} size="xs" borderRadius="full" mb={3} aria-label="Reading progress" />
+        <Box display="flex" flexWrap="wrap" alignItems="center" justifyContent="space-between" gap={3}>
+          <Box display="flex" flexWrap="wrap" alignItems="center" gap={2}>
+            <Tooltip label={`Back ${mode.skipSeconds} seconds`} openDelay={400}>
+              <IconButton
+                size="sm"
+                variant="outline"
+                icon={<SkipIcon back />}
+                onClick={() => mode.skip(-mode.skipSeconds)}
+                aria-label={`Back ${mode.skipSeconds} seconds`}
+              />
+            </Tooltip>
+            <Tooltip label={playLabel} openDelay={400}>
+              <IconButton
+                size="sm"
+                icon={mode.paused ? <PlayIcon size={12} /> : <PauseIcon size={12} />}
+                onClick={mode.paused ? mode.resume : mode.pause}
+                isDisabled={done}
+                aria-label={playLabel}
+              />
+            </Tooltip>
+            <Tooltip label={`Forward ${mode.skipSeconds} seconds`} openDelay={400}>
+              <IconButton
+                size="sm"
+                variant="outline"
+                icon={<SkipIcon />}
+                onClick={() => mode.skip(mode.skipSeconds)}
+                isDisabled={done}
+                aria-label={`Forward ${mode.skipSeconds} seconds`}
+              />
+            </Tooltip>
+            <Select
+              size="sm"
+              w="72px"
+              borderRadius="md"
+              value={mode.skipSeconds}
+              onChange={(e) => mode.setSkipSeconds(Number(e.target.value))}
+              aria-label="Seconds to jump back or forward"
+            >
+              {SKIP_STEPS.map((seconds) => (
+                <option key={seconds} value={seconds}>
+                  {seconds}s
+                </option>
+              ))}
+            </Select>
+            <Tooltip label="Restart" openDelay={400}>
+              <IconButton size="sm" variant="outline" icon={<RestartIcon />} onClick={() => mode.restart()} aria-label="Restart" />
+            </Tooltip>
+            {!done && (
+              <Button size="sm" variant={mode.following ? "solid" : "outline"} colorScheme={mode.following ? "red" : undefined} onClick={mode.follow} aria-pressed={mode.following}>
+                {mode.following ? "Following" : "Follow"}
+              </Button>
+            )}
           </Box>
-        </Tooltip>
-        <Tooltip label="Close the controls (reading keeps going)" openDelay={400}>
-          <IconButton
-            size="xs"
-            variant="ghost"
-            icon={<CloseIcon />}
-            onClick={() => mode.setControlsOpen(false)}
-            aria-label="Close the reading controls"
-          />
-        </Tooltip>
-      </HStack>
-      <Progress value={mode.progress} size="xs" borderRadius="full" mb={3} aria-label="Reading progress" />
-      <HStack spacing={3} flexWrap="wrap" justify="space-between">
-        <HStack spacing={2}>
-          <Button size="sm" onClick={mode.paused ? mode.resume : mode.pause} isDisabled={done}>
-            {mode.paused ? "Play" : "Pause"}
+
+          <HStack spacing={3} flex="1 1 200px" minW={0}>
+            <Text fontSize="xs" whiteSpace="nowrap">
+              Speed
+            </Text>
+            <Slider
+              aria-label="Reading speed in words per minute"
+              min={MIN_WPM}
+              max={MAX_WPM}
+              step={10}
+              value={mode.speed}
+              onChange={mode.setSpeed}
+            >
+              <SliderTrack>
+                <SliderFilledTrack />
+              </SliderTrack>
+              <SliderThumb />
+            </Slider>
+            <Text fontSize="xs" whiteSpace="nowrap" minW="64px" textAlign="right">
+              {mode.speed} wpm
+            </Text>
+          </HStack>
+
+          <ButtonGroup size="xs" isAttached variant="outline">
+            {Object.entries(SPEED_PRESETS).map(([label, wpm]) => (
+              <Button key={label} onClick={() => mode.setSpeed(wpm)} isActive={mode.speed === wpm}>
+                {label}
+              </Button>
+            ))}
+          </ButtonGroup>
+
+          <Button size="sm" variant="ghost" onClick={mode.stop}>
+            Show all
           </Button>
-          <Button size="sm" variant="outline" onClick={() => mode.restart()}>
-            Restart
-          </Button>
-          {!done && (
-            <Button size="sm" variant={mode.following ? "solid" : "outline"} colorScheme={mode.following ? "red" : undefined} onClick={mode.follow} aria-pressed={mode.following}>
-              {mode.following ? "Following" : "Follow"}
-            </Button>
-          )}
-        </HStack>
-
-        <HStack spacing={3} flex={{ base: "1 1 100%", md: "1" }} minW={{ base: 0, md: "200px" }} order={{ base: 3, md: 0 }}>
-          <Text fontSize="xs" whiteSpace="nowrap">
-            Speed
-          </Text>
-          <Slider
-            aria-label="Reading speed in words per minute"
-            min={MIN_WPM}
-            max={MAX_WPM}
-            step={10}
-            value={mode.speed}
-            onChange={mode.setSpeed}
-          >
-            <SliderTrack>
-              <SliderFilledTrack />
-            </SliderTrack>
-            <SliderThumb />
-          </Slider>
-          <Text fontSize="xs" whiteSpace="nowrap" minW="64px" textAlign="right">
-            {mode.speed} wpm
-          </Text>
-        </HStack>
-
-        <ButtonGroup size="xs" isAttached variant="outline">
-          {Object.entries(SPEED_PRESETS).map(([label, wpm]) => (
-            <Button key={label} onClick={() => mode.setSpeed(wpm)} isActive={mode.speed === wpm}>
-              {label}
-            </Button>
-          ))}
-        </ButtonGroup>
-
-        <Button size="sm" variant="ghost" onClick={mode.stop}>
-          Show all
-        </Button>
-      </HStack>
+        </Box>
+      </Box>
+      <Box
+        role="button"
+        tabIndex={0}
+        aria-label="Resize the reading controls. Use the left and right arrow keys, or Home for the normal size."
+        title="Drag to resize (double-click for the normal size)"
+        position="absolute"
+        right={0}
+        bottom={0}
+        p="5px"
+        cursor="ew-resize"
+        color={muted}
+        sx={{ touchAction: "none" }}
+        userSelect="none"
+        borderRadius="md"
+        _hover={{ color: "inherit" }}
+        _focusVisible={{ boxShadow: "outline", outline: "none" }}
+        onPointerDown={onResizeDown}
+        onPointerMove={onResizeMove}
+        onPointerUp={onResizeUp}
+        onPointerCancel={onResizeUp}
+        onKeyDown={onResizeKey}
+        onDoubleClick={resetSize}
+      >
+        <ResizeIcon />
+      </Box>
     </Box>
   );
 }
